@@ -16,7 +16,7 @@ const LAT = 41.9028, LON = 12.4964;
 // Università, Svapo e Giorgia tolte (ott 2026): restano solo nello storico.
 const CATEGORIES = ['Cibo', 'Spesa', 'Benza', 'Auto', 'Shopping', 'Abbonamenti', 'Salute', 'Esperienze', 'Fun', 'Cinema', 'Formazione',
   'Regali', 'Home', 'Lavanderia', 'Burocrazie', 'Yugi', 'Investimenti'];
-// Tetto mensile per categoria (mese finanziario 27→26). Solo queste hanno un tetto; le altre (spese saltuarie,
+// Tetto mensile per categoria (mese finanziario da stipendio a stipendio). Solo queste hanno un tetto; le altre (spese saltuarie,
 // Investimenti, categorie vecchie) no. Abbonamenti e Formazione = importi ricorrenti degli ultimi mesi su Notion.
 const CAT_CAP = { Benza: 130, Cibo: 130, Spesa: 70, Shopping: 50, Fun: 50, Yugi: 50, Abbonamenti: 40.94, Formazione: 89 };
 const capOf = (c) => CAT_CAP[c] ?? null;
@@ -1444,21 +1444,33 @@ function viewSettimana() {
   <div class="card"><p class="stat-l">Speso la settimana scorsa</p><p class="stat-v">€${eur(spent)}</p></div>`;
 }
 
-// ---------------------------------------------------------------- Spese: mese finanziario (dal 27 al 26)
+// ---------------------------------------------------------------- Spese: mese finanziario (da stipendio a stipendio)
+// Stipendio il 27, a dicembre il 20; se cade di sabato o domenica arriva il venerdì prima.
 // Il mese prende il nome da quello in cui finisce: 27 ott – 26 nov = Novembre (come su Notion).
+function payday(y, m0) {
+  const d = new Date(y, m0, m0 === 11 ? 20 : 27);
+  const wd = d.getDay();
+  if (wd === 6) d.setDate(d.getDate() - 1); else if (wd === 0) d.setDate(d.getDate() - 2);
+  return d;
+}
 function financialKey(d) {
-  const m = d.getMonth() + (d.getDate() >= 27 ? 1 : 0);
-  const x = new Date(d.getFullYear(), m, 1);
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const x = new Date(d.getFullYear(), d.getMonth() + (day >= payday(d.getFullYear(), d.getMonth()) ? 1 : 0), 1);
   return `${x.getFullYear()}-${pad(x.getMonth() + 1)}`;
 }
 function shiftKey(key, n) { const [y, m] = key.split('-').map(Number); const x = new Date(y, m - 1 + n, 1); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; }
-function keyRange(key) { const [y, m] = key.split('-').map(Number); return { start: new Date(y, m - 2, 27), end: new Date(y, m - 1, 26) }; }
+function keyRange(key) {
+  const [y, m] = key.split('-').map(Number);
+  const prev = new Date(y, m - 2, 1);
+  const end = payday(y, m - 1); end.setDate(end.getDate() - 1);
+  return { start: payday(prev.getFullYear(), prev.getMonth()), end };
+}
 const keyName = (key) => { const [y, m] = key.split('-').map(Number); return `${MONTHS[m - 1].replace(/^./, (c) => c.toUpperCase())} ${y}`; };
 const shortDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 function daysToPayday() {
   const now = new Date(); const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let p = new Date(t.getFullYear(), t.getMonth(), 27);
-  if (t >= p) p = new Date(t.getFullYear(), t.getMonth() + 1, 27);
+  let p = payday(t.getFullYear(), t.getMonth());
+  if (t >= p) { const n = new Date(t.getFullYear(), t.getMonth() + 1, 1); p = payday(n.getFullYear(), n.getMonth()); }
   return Math.round((p - t) / 864e5);
 }
 async function ensureMonthLoaded(key) {
@@ -1472,10 +1484,24 @@ async function ensureMonthLoaded(key) {
 }
 
 // Sincronizzazione con Notion (funzione notion-sync): invia le spese nuove, crea il database del mese, importa lo storico.
+// Spese Jarvis finite nel mese sbagliato (es. arrivate dall'iPhone dopo uno stipendio anticipato): le sposta nel mese giusto.
+// Se erano già su Notion, la riga vecchia viene archiviata e la sync la ricrea nel database del mese giusto.
+async function fixMonthKeys() {
+  const wrong = S.expenses.filter((e) => e.source === 'jarvis' && e.month_key && Date.now() - new Date(e.spent_at) < 40 * 864e5
+    && e.month_key !== financialKey(new Date(e.spent_at)));
+  for (const e of wrong) {
+    const right = financialKey(new Date(e.spent_at)); const pageId = e.notion_page_id;
+    const { data, error } = await sb.from('expenses').update({ month_key: right, notion_page_id: null, sent_to_notion_at: null }).eq('id', e.id).select('month_key').single();
+    if (error || data?.month_key !== right) { console.warn('month_key', error?.message || data?.month_key); return; }
+    Object.assign(e, { month_key: right, notion_page_id: null });
+    if (pageId) { try { await sb.functions.invoke('notion-sync', { body: { action: 'archive', pageId } }); } catch (err) { console.warn(err); } }
+  }
+}
 async function notionSync(manual = false) {
   if (S.notion.state === 'running') return;
   S.notion.state = 'running'; render();
   try {
+    await fixMonthKeys();
     let r;
     for (let i = 0; i < 6; i++) {
       const { data, error } = await sb.functions.invoke('notion-sync', { body: { action: 'sync' } });
@@ -2234,7 +2260,7 @@ const actions = {
     const isIn = u.exMethod === 'in';
     try {
       const { data, error } = await sb.from('expenses').insert({
-        amount, description: u.exDesc.trim(), category: isIn ? 'Entrate' : u.exCat, method: isIn ? 'manual' : u.exMethod, direction: isIn ? 'in' : 'out'
+        amount, month_key: financialKey(new Date()), description: u.exDesc.trim(), category: isIn ? 'Entrate' : u.exCat, method: isIn ? 'manual' : u.exMethod, direction: isIn ? 'in' : 'out'
       }).select().single();
       if (error) throw error;
       S.expenses.unshift(data);

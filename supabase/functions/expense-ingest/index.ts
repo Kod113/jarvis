@@ -30,6 +30,15 @@ export function parseAmount(v: unknown): number | null {
   return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
+// Mese finanziario (stessa regola di notion-sync e app.js): stipendio il 27, a dicembre il 20, venerdì prima se weekend.
+function financialKey(d: Date) {
+  const [y, m, day] = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }).split('-').map(Number);
+  const p = new Date(Date.UTC(y, m - 1, m === 12 ? 20 : 27)); const wd = p.getUTCDay();
+  const pd = p.getUTCDate() - (wd === 6 ? 1 : wd === 0 ? 2 : 0);
+  const dt = new Date(Date.UTC(y, m - 1 + (day >= pd ? 1 : 0), 1));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 const clean = (v: unknown, max = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 Deno.serve(async (req) => {
@@ -55,7 +64,7 @@ Deno.serve(async (req) => {
     const direction = body.direction === 'in' || category === 'Entrate' ? 'in' : 'out';
 
     const { data, error } = await db.from('expenses').insert({
-      user_id: dev.user_id, amount, description, merchant: merchant || null, category, method, direction, source: 'jarvis'
+      user_id: dev.user_id, amount, month_key: financialKey(new Date()), description, merchant: merchant || null, category, method, direction, source: 'jarvis'
     }).select('id').single();
     if (error) throw error;
     await db.from('device_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', dev.id);

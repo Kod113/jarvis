@@ -1,5 +1,5 @@
 // Sincronizza le spese tra Jarvis (Supabase) e i database mensili di Notion (Soldi / Budgeting / <anno> / <Mese>).
-// Mese finanziario: dal 27 al 26, chiamato con il mese in cui finisce (es. "Novembre 2026" = 27 ott – 26 nov).
+// Mese finanziario: da stipendio (27, a dicembre 20, anticipato al venerdì se weekend) al giorno prima del successivo, chiamato con il mese in cui finisce (es. "Novembre 2026" = 27 ott – 26 nov).
 // verify_jwt = false. Accesso: JWT del proprietario (dall'app) oppure header x-ingest-token (GitHub Actions).
 // Segreto: NOTION_TOKEN = token di un'integrazione interna Notion con accesso alla pagina "Budgeting".
 // Azioni (body.action): status · sync (default) · archive { pageId } · update { id } (riscrive su Notion una spesa modificata in Jarvis).
@@ -49,9 +49,15 @@ async function children(blockId: string): Promise<Any[]> {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const romeDate = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+// Stipendio il 27, a dicembre il 20; se cade di sabato o domenica arriva il venerdì prima. (Uguale in app.js e expense-ingest.)
+function paydayDay(y: number, m0: number) {
+  const d = new Date(Date.UTC(y, m0, m0 === 11 ? 20 : 27));
+  const wd = d.getUTCDay();
+  return d.getUTCDate() - (wd === 6 ? 1 : wd === 0 ? 2 : 0);
+}
 function financialKey(d: Date) {
   const [y, m, day] = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }).split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1 + (day >= 27 ? 1 : 0), 1));
+  const dt = new Date(Date.UTC(y, m - 1 + (day >= paydayDay(y, m - 1) ? 1 : 0), 1));
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}`;
 }
 const prevKey = (key: string) => { const [y, m] = key.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; };
@@ -147,7 +153,7 @@ async function push(ctx: Ctx) {
   let n = 0;
   for (const e of rows || []) {
     if (Date.now() - ctx.started > TIME_BUDGET_MS) break;
-    const m = await ensureMonth(ctx, e.month_key || financialKey(new Date(e.spent_at)));
+    const m = await ensureMonth(ctx, financialKey(new Date(e.spent_at)));
     const s = await schemaOf(m.database_id);
     const props: Any = {};
     if (s.title) props[s.title] = { title: [{ text: { content: e.description } }] };

@@ -31,8 +31,12 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   di oggi (max ogni 20 min) e con il pulsante ↻ nella scheda Corpo. I cron di GitHub possono ritardare di ore: non fidarsi solo di quelli.
 - Spese ↔ Notion: funzione `notion-sync` (verify_jwt false; JWT del proprietario o `x-ingest-token`). Segreto Supabase `NOTION_TOKEN`
   (integrazione interna con accesso a Soldi / Budgeting, id `91d155375a2c4515870b57efc3256b72`). Struttura Notion: Budgeting / <anno> / <Mese> con
-  database inline "<Mese> <anno>" (Motivo title, Date, euro: negativo = uscita, Category multi_select). Mese finanziario dal 27 al 26, chiamato col
-  mese in cui finisce (`expenses.month_key` 'YYYY-MM', trigger `financial_month`). La sync crea il database del mese se manca, invia le spese Jarvis
+  database inline "<Mese> <anno>" (Motivo title, Date, euro: negativo = uscita, Category multi_select). Mese finanziario da stipendio a stipendio: il 27, a dicembre
+  il 20, anticipato al venerdì se cade nel weekend (`payday()` in app.js, `paydayDay()` in notion-sync, `financialKey` in expense-ingest), chiamato col
+  mese in cui finisce (`expenses.month_key` 'YYYY-MM'). Il trigger SQL `financial_month` usa ancora il 27 fisso: per questo app ed expense-ingest
+  scrivono `month_key` esplicito, e `fixMonthKeys()` (prima di ogni sync) sposta nel mese giusto le spese Jarvis recenti col mese sbagliato
+  (se erano già su Notion archivia la riga e la sync la ricrea). DA FARE quando Supabase torna accessibile: aggiornare `financial_month` con la stessa
+  regola e fare il deploy di `notion-sync` ed `expense-ingest` (modificate nel repo il 18/12/2026, non ancora pubblicate: il permesso è stato negato). La sync crea il database del mese se manca, invia le spese Jarvis
   (`source='jarvis'`, `notion_page_id` null), importa/aggiorna mese corrente e precedente e lo storico (`notion_months.imported_at`).
   Righe cancellate su Notion spariscono da Jarvis. Per lanciarla senza token gh: aggiorna `tools/notion/LAST_TRIGGER` e fai push. Workflow `.github/workflows/notion.yml` 2 volte al giorno; l'app sincronizza aprendo Spese.
 - Spese da iPhone: funzione `expense-ingest` (verify_jwt false, header `x-jarvis-token`; i token stanno in `device_tokens` solo come sha256,
