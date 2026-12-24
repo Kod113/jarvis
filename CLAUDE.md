@@ -71,6 +71,21 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   `thoughtSync()` dopo ogni modifica (raggruppata, una alla volta) e aprendo Mente. Pensieri modificabili toccando il testo (`editCap`, riusa
   `editId`). Nuvola (`toBrain`): il pensiero diventa nota del database Note (foto caricate con la File Upload API), capture `status='brain'`,
   `brain_note_id`. Migration `20261102_thoughts_notion.sql`.
+- **App Brain** (`brain/`, dic 2026): app separata del second brain (icona sua, PWA con service worker `brain/sw.js`, funziona offline),
+  stesso login e stesso database di Jarvis (stessa origine → sessione condivisa). Stile Keep + Obsidian. File: `brain/index.html`,
+  `brain/brain.css`, `brain/brain.js` (modulo ES, versione `?v=` da aggiornare a ogni modifica come per Jarvis).
+  **Supabase è la fonte delle note, Notion la copia**: Brain scrive direttamente in `brain_notes` (RLS insert/update del proprietario) con
+  `dirty = true`; cancellazioni = `deleted = true`; la funzione `brain` azione `push` (anche dentro `sync`) copia su Notion le righe dirty
+  (nuove → pagina con Fonte "Brain", modificate → titolo/area/Archiviata + `patchBody`, deleted → pagina archiviata e riga cancellata),
+  errori in `push_error`. La sync da Notion salta le righe dirty e non cancella mai righe senza `notion_page_id`. Migration `20261224_brain_app.sql`.
+  Schede: Note · Pensieri · Archivio (`archived = true`: note che servono di rado, sempre cercabili) + chip per Area; `pinned` = Fissate.
+  Pensieri = captures `status='archived'` (gli stessi della Mente di Jarvis): diventa nota (`status='brain'`, `brain_note_id`), unisci a nota,
+  manda a Jarvis (`status='inbox'` → Da smistare), butta (`status='done'`); "Fai pulizia" li propone uno alla volta.
+  Collegamenti stile Obsidian: `[[Titolo]]` (suggerimenti mentre scrivi, link a nota mancante = la crea), "Collegata da", "Menzionata in",
+  "Note simili" (TF-IDF nel browser, niente AI). Ricerca istantanea senza accenti su note, archivio e pensieri.
+  Offline: cache `brain.cache` e coda `brain.outbox` nel localStorage. Tema condiviso con Jarvis (`jarvis.themeOverride`).
+  Prova con dati finti: `python3 tools/preview/brain_run.py` (screenshot in `/tmp/brain-preview`). L'AI (smistamento, ricerca per significato)
+  la fa Claude in chat leggendo e scrivendo queste tabelle, non l'app.
 - Modifiche allo schema: sempre con una migration (`apply_migration`), poi `get_advisors` (security).
 - Integrazioni (Notion, Garmin, Comandi Rapidi/Siri, Google Calendar, AI per "Decide Jarvis"): vanno come **Supabase Edge Functions**
   o **GitHub Actions** (cron). Le chiavi solo nei secret, mai nel codice. Il repo è pubblico.

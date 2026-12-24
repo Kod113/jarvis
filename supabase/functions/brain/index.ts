@@ -7,7 +7,9 @@
 // - Nuvola (toBrain): un pensiero diventa una nota del second brain (con le sue foto) ed esce dai Pensieri.
 // verify_jwt = false. Accesso: JWT del proprietario (dall'app) oppure header x-ingest-token (GitHub Actions).
 // Segreto: NOTION_TOKEN (stessa integrazione delle spese). La pagina "Second brain" va collegata all'integrazione.
-// Azioni (body.action): status · sync (default: pensieri + note) · thoughts · saveNote · toBrain.
+// - App Brain (dic 2026): Supabase è la fonte. Brain scrive direttamente in brain_notes con dirty = true (anche note nuove senza
+//   notion_page_id, cancellazioni con deleted = true); l'azione push copia quelle righe su Notion. La sync da Notion non tocca le righe dirty.
+// Azioni (body.action): status · sync (default: push + pensieri + note) · push · thoughts · saveNote · toBrain.
 import { admin, env } from '../_shared/google.ts';
 
 const OWNER_EMAIL = 'davsorm@gmail.com';
@@ -285,14 +287,16 @@ async function storeRow(ctx: Ctx, row: Any) {
 async function sync(ctx: Ctx, full = false) {
   // Tutte le pagine del database (solo metadati): servono anche per sapere quali sono state cancellate.
   const pages = await queryAll(NOTES_DB, { sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }] });
-  const { data: known } = await ctx.db.from('brain_notes').select('id, notion_page_id, notion_edited_at').eq('user_id', ctx.userId);
-  const byPage = new Map((known || []).map((r: Any) => [r.notion_page_id, r]));
+  const { data: all } = await ctx.db.from('brain_notes').select('id, notion_page_id, notion_edited_at, dirty').eq('user_id', ctx.userId);
+  const known = (all || []).filter((r: Any) => r.notion_page_id);
+  const byPage = new Map(known.map((r: Any) => [r.notion_page_id, r]));
   const seen = new Set<string>();
   let updated = 0, remaining = 0;
 
   for (const p of pages) {
     seen.add(p.id);
     const k = byPage.get(p.id);
+    if (k?.dirty) continue; // modificata in Brain e non ancora copiata: vince Brain
     if (!full && k && k.notion_edited_at && new Date(k.notion_edited_at).getTime() >= new Date(p.last_edited_time).getTime()) continue;
     if (Date.now() - ctx.started > TIME_BUDGET_MS) { remaining++; continue; }
     const { error } = await ctx.db.from('brain_notes').upsert(await pageRow(ctx, p), { onConflict: 'user_id,notion_page_id' });
@@ -300,9 +304,57 @@ async function sync(ctx: Ctx, full = false) {
     updated++;
   }
   // Pagine eliminate (o spostate fuori dal database) su Notion: spariscono anche da Jarvis.
-  const gone = (known || []).filter((r: Any) => !seen.has(r.notion_page_id)).map((r: Any) => r.id);
+  const gone = known.filter((r: Any) => !seen.has(r.notion_page_id) && !r.dirty).map((r: Any) => r.id);
   if (gone.length && !remaining) await ctx.db.from('brain_notes').delete().in('id', gone);
   return { ok: true, total: pages.length, updated, removed: remaining ? 0 : gone.length, remaining };
+}
+
+// ------------------------------------------------------------ Brain → Notion (copia)
+// Righe dirty: nuove → pagina nuova; modificate → titolo, area, Archiviata e solo le righe di testo cambiate; deleted → pagina archiviata.
+async function push(ctx: Ctx) {
+  const { data: rows, error } = await ctx.db.from('brain_notes').select('*').eq('user_id', ctx.userId).eq('dirty', true).order('updated_at');
+  if (error) throw error;
+  const r = { pushed: 0, created: 0, removed: 0, failed: 0, remaining: 0 };
+  if (!rows?.length) return r;
+  const notesDb = await notion(`/databases/${NOTES_DB}`);
+  const tk = titleKey(notesDb.properties);
+  for (const n of rows) {
+    if (Date.now() - ctx.started > TIME_BUDGET_MS) { r.remaining++; continue; }
+    try {
+      if (n.deleted) {
+        if (n.notion_page_id) { try { await notion(`/pages/${n.notion_page_id}`, 'PATCH', { archived: true }); } catch (e) { if ((e as Any).status !== 404) throw e; } }
+        await ctx.db.from('brain_notes').delete().eq('id', n.id);
+        r.removed++; continue;
+      }
+      const props: Any = { [tk]: { title: richText((n.title || '').trim().slice(0, 300) || '(senza titolo)') } };
+      if (notesDb.properties.Area?.type === 'select') props.Area = { select: n.area ? { name: String(n.area).replace(/,/g, ' ') } : null };
+      if (notesDb.properties.Archiviata?.type === 'checkbox') props.Archiviata = { checkbox: !!n.archived };
+      if (notesDb.properties.Modificata?.type === 'date') props.Modificata = { date: { start: n.edited_at || todayRome() } };
+      let page: Any;
+      if (!n.notion_page_id) {
+        if (notesDb.properties.Fonte?.type === 'select') props.Fonte = { select: { name: n.source || 'Brain' } };
+        const blocks = textToBlocks((n.body || '').trim());
+        page = await notion('/pages', 'POST', { parent: { database_id: NOTES_DB }, properties: props, children: blocks.slice(0, 100) });
+        if (blocks.length > 100) await appendBlocks(page.id, blocks.slice(100));
+        r.created++;
+      } else {
+        await patchBody(n.notion_page_id, n.body || '');
+        page = await notion(`/pages/${n.notion_page_id}`, 'PATCH', { properties: props });
+      }
+      // Se nel frattempo la nota è stata modificata di nuovo in Brain, resta dirty per il prossimo giro.
+      const { data: again } = await ctx.db.from('brain_notes').select('updated_at').eq('id', n.id).maybeSingle();
+      const still = again && again.updated_at !== n.updated_at;
+      await ctx.db.from('brain_notes').update({
+        notion_page_id: page.id, notion_url: page.url, notion_edited_at: new Date().toISOString(), push_error: null, ...(still ? {} : { dirty: false })
+      }).eq('id', n.id);
+      r.pushed++;
+    } catch (e) {
+      r.failed++;
+      const msg = e instanceof UserError ? e.message : ((e as Error).message || 'errore').slice(0, 300);
+      await ctx.db.from('brain_notes').update({ push_error: msg }).eq('id', n.id);
+    }
+  }
+  return r;
 }
 
 // ------------------------------------------------------------ Note: modifica e creazione da Jarvis
@@ -497,10 +549,13 @@ Deno.serve(async (req) => {
       case 'saveNote': return json(await saveNote(ctx, body));
       case 'toBrain': return json(await toBrain(ctx, body));
       case 'thoughts': return json(await syncThoughts(ctx));
+      case 'push': return json(await push(ctx));
       default: {
+        let pushed: Any;
+        try { pushed = await push(ctx); } catch (e) { console.error('push', e); pushed = { error: (e as Error).message }; }
         let thoughts: Any;
         try { thoughts = await syncThoughts(ctx); } catch (e) { console.error('thoughts', e); thoughts = { error: (e as Error).message }; }
-        return json({ ...(await sync(ctx, !!body.full)), thoughts });
+        return json({ ...(await sync(ctx, !!body.full)), thoughts, pushed });
       }
     }
   } catch (e) {

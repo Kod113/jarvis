@@ -42,16 +42,17 @@ let uid = 100;
 function q(table){
   let rows = db[table]; let op='select'; let payload=null; let single=false; let filt=[];
   const api = {
-    select(){ return api; }, or(){ return api; }, order(){ return api; }, limit(){ return api; }, in(){ return api; }, gte(){ return api; },
+    select(){ return api; }, neq(){ return api; }, or(){ return api; }, order(){ return api; }, limit(){ return api; }, in(){ return api; }, gte(){ return api; },
     eq(k,v){ filt.push([k,v]); return api; },
-    insert(p){ op='insert'; payload=p; return api; }, update(p){ op='update'; payload=p; return api; }, delete(){ op='delete'; return api; },
+    insert(p){ op='insert'; payload=p; return api; }, upsert(p){ op='upsert'; payload=p; return api; }, update(p){ op='update'; payload=p; return api; }, delete(){ op='delete'; return api; },
     single(){ single=true; return api; }, maybeSingle(){ single=true; return api; },
     then(res, rej){
       let data;
       if (op==='insert'){ data = { id:'n'+(uid++), created_at:new Date().toISOString(), done:false, status:'inbox', spent_at:new Date().toISOString(), ...payload }; db[table].push(data); }
+      else if (op==='upsert'){ (window.__calls = window.__calls || []).push(['upsert', table, payload]); const ex=db[table].find(r=>r.id===payload.id); if (ex) Object.assign(ex,payload); else db[table].push({ ...payload }); data=null; }
       else if (op==='update'){ db[table].filter(r=>filt.every(([k,v])=>r[k]===v)).forEach(r=>Object.assign(r,payload)); data=null; }
       else if (op==='delete'){ db[table]=db[table].filter(r=>!filt.every(([k,v])=>r[k]===v)); data=null; }
-      else { data = JSON.parse(JSON.stringify(rows)); }
+      else { data = JSON.parse(JSON.stringify(window.__FILTER_SELECT ? rows.filter(r=>filt.every(([k,v])=>r[k]===v)) : rows)); }
       return Promise.resolve({ data, error:null }).then(res, rej);
     }
   };

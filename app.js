@@ -263,10 +263,10 @@ async function loadAll() {
 
 // Second brain: tutte le note (sono poche centinaia, la ricerca avviene nel browser ed è istantanea).
 async function loadNotes() {
-  const { data, error } = await sb.from('brain_notes').select('id, title, body, area, has_images, archived, edited_at, notion_url')
+  const { data, error } = await sb.from('brain_notes').select('id, title, body, area, has_images, archived, edited_at, notion_url, deleted')
     .order('edited_at', { ascending: false }).limit(5000);
   if (error) { console.warn('brain_notes', error.message); return; }
-  S.notes = data || [];
+  S.notes = (data || []).filter((n) => !n.deleted); // deleted = eliminata in Brain, in attesa di essere tolta da Notion
 }
 async function loadCaptures() {
   const { data, error } = await sb.from('captures').select('*').in('status', ['inbox', 'archived']).order('created_at', { ascending: false }).limit(1000);
@@ -1805,6 +1805,7 @@ function brainCardHtml() {
       <div class="brain-acts">
         <button class="mini-btn" data-action="newNote" aria-label="Nuova nota" title="Nuova nota">${I.plus}</button>
         <button class="mini-btn ${S.brain.state === 'running' ? 'spin' : ''}" data-action="brainSync" aria-label="Aggiorna da Notion" title="Aggiorna da Notion">${I.refresh}</button>
+        <a class="btn notion-link" href="brain/" title="Apri l'app Brain">Brain</a>
         <a class="btn notion-link" href="${SECOND_BRAIN_URL}" target="_blank" rel="noopener">Notion ${I.ext}</a>
       </div>
     </div>
