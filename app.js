@@ -1342,6 +1342,26 @@ function calendarsCardHtml() {
 }
 
 // ---------------------------------------------------------------- Viste
+// Turno del giorno: eventi "Turno …" del calendario principale (li scrive l'assistente leggendo il portale ADR).
+// Senza turni in calendario da oggi in poi la scheda non compare.
+function shiftCardHtml() {
+  const now = Date.now(), day = todayYmd();
+  const t2 = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const shifts = S.events.filter((e) => e.primary && !e.allDay && !e.taskId && /^turno\b/i.test(e.title || '') && !evGone.has(`${e.cal}|${e.id}`))
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
+  const today = shifts.find((e) => ymd(new Date(e.start)) === day);
+  const next = shifts.find((e) => ymd(new Date(e.start)) > day);
+  if (!today && !next) return '';
+  const state = !today ? '' : new Date(today.end) <= now ? 'Finito' : new Date(today.start) <= now ? 'In corso' : 'Oggi';
+  const nextDay = next ? ymd(new Date(next.start)) : '';
+  const nextLabel = next ? `Prossimo: ${nextDay === ymd(addDays(new Date(), 1)) ? 'domani' : longDate(parseYmd(nextDay)).toLowerCase()}, ${t2(next.start)}–${t2(next.end)}` : '';
+  return `<button class="card span2 tile-btn" id="shiftCard" data-action="toggleDay" aria-expanded="${S.ui.showDay}">
+    <span class="card-label"><span>${today ? esc(today.title) : 'Turno'}</span><span>${state}</span></span>
+    ${today ? `<span class="card-big">${t2(today.start)}–${t2(today.end)}</span>` : '<span class="card-strong">Nessun turno oggi</span>'}
+    ${nextLabel ? `<span class="tl-meta">${nextLabel}</span>` : ''}
+  </button>`;
+}
+
 function viewOggi() {
   const d = new Date();
   const wide = isWide();
@@ -1349,6 +1369,7 @@ function viewOggi() {
   if (!wide) {
     return `${headHtml(longDate(d), 'Oggi')}
     <div class="grid2">
+      ${shiftCardHtml()}
       ${nextCardHtml()}
       ${trainingCardHtml()}
       ${toggled}
@@ -1361,7 +1382,7 @@ function viewOggi() {
   return `${headHtml(longDate(d), 'Oggi')}
   <div class="desk">
     <div class="desk-left">
-      <div class="grid2">${nextCardHtml()}${trainingCardHtml()}${toggled}${tasksCardHtml()}${gcalCardHtml()}${bodyCardHtml()}</div>
+      <div class="grid2">${shiftCardHtml()}${nextCardHtml()}${trainingCardHtml()}${toggled}${tasksCardHtml()}${gcalCardHtml()}${bodyCardHtml()}</div>
       <div class="card"><p class="card-label"><span>Da smistare</span><span class="mono">${inbox().length}</span></p>${inboxListHtml(5)}
         <button class="link" data-action="go" data-id="settimana" style="align-self:flex-start">Smista in Settimana →</button></div>
     </div>
