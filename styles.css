@@ -630,3 +630,8 @@ button.cat-row:active { background: var(--line-2); }
 .cat-month { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: capitalize; border-top: 1px solid var(--line-2); }
 .cat-month:first-child { border-top: 0; padding-top: 2px; }
 .cat-month + .li { border-top: 0; }
+
+/* Briefing dell'assistente (Oggi) */
+.brief-sec { display: flex; flex-direction: column; gap: 4px; }
+.brief-h { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.brief-sec ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }

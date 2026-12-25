@@ -31,6 +31,13 @@ const db = {
     ...Array.from({length: 10}, (_, i) => ({ id: 'bx'+i, title: 'Nota di prova ' + (i+1), area: ['Tech','Gaming','Università'][i%3], edited_at: '2025-0' + (1+i%9) + '-10', has_images: false, notion_url: null, body: 'Testo di esempio numero ' + i + ' con la parola città dentro.' }))
   ],
   health_daily: Array.from({length: 60}, (_, i) => i).map(i => ({ day: add(-i), sleep_minutes: 350 + (i*37) % 110, deep_min: 80, light_min: 250, rem_min: 100, awake_min: 15, sleep_score: 70 + (i*7)%20, resting_hr: 50 + (i*3)%6, hrv: 42 + (i*5)%14, hrv_status: 'BALANCED', body_battery_wake: 60 + (i*11)%35, readiness: 55 + (i*9)%40, readiness_level: 'MODERATE', steps: 6000 + i*900, ...(i===0 ? { nap_minutes: 35, naps: [{ start: new Date(new Date().setHours(13,10,0,0)).toISOString(), end: new Date(new Date().setHours(13,45,0,0)).toISOString(), min: 35 }] } : {}) })),
+  briefings: [
+    { id:'br1', day: ymd(today), updated_at: new Date().toISOString(), headline: 'Giornata piena fino alle 22, poi libero.', items: [
+      { section:'Urgente', text:'Rinnovare l\'assicurazione auto entro stasera' },
+      { section:'Oggi', text:'Turno 14:00–22:00' }, { section:'Oggi', text:'Dentista alle 9:00' },
+      { section:'Corpo', text:'Sonno 5 h 50: meglio corsa leggera o riposo' },
+      { section:'Smistato', text:'2 spunti nelle note, 1 nelle task' } ] }
+  ],
   activities: [
     { id: 11, day: ymd(today), start_time: new Date().toISOString(), type: 'running', name: 'Roma Corsa', duration_s: 2460, distance_m: 6200, avg_hr: 141, aerobic_te: 2.8, training_load: 62, zones_s: [120, 1500, 600, 200, 0] },
     ...Array.from({length: 25}, (_, k) => ({ id: 100+k, day: add(-2-2*k), start_time: new Date(Date.now()-(2+2*k)*864e5).toISOString(), type: k%2 ? 'running' : 'strength_training', name: 'x', duration_s: 1800+k*60, distance_m: k%2 ? 5000 : null, avg_hr: 130, training_load: 30 + (k*29)%90, zones_s: [0,0,0,0,0] })),

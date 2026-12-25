@@ -170,6 +170,7 @@ const S = {
   healthDays: [],
   garminSync: 'idle',
   activities: [],
+  briefing: null,
   gcal: { configured: false, connected: ls.get('gcalConnected', false), calendars: [], loaded: false },
   events: [],
   evRange: null,
@@ -243,13 +244,15 @@ async function loadAll() {
   const since = new Date(); since.setDate(since.getDate() - 75);
   const sinceIso = since.toISOString();
   const sinceDay = ymd(since);
-  const [t, c, e, h, a] = await Promise.all([
+  const [t, c, e, h, a, b] = await Promise.all([
     sb.from('tasks').select('*').or(`done.eq.false,done_at.gte.${sinceIso},due_date.gte.${sinceDay}`).order('created_at').limit(2000),
     sb.from('captures').select('*').in('status', ['inbox', 'archived']).order('created_at', { ascending: false }).limit(1000),
     sb.from('expenses').select('*').gte('spent_at', sinceIso).order('spent_at', { ascending: false }).limit(2000),
     // Corpo: un anno di storico per trovare i pattern nel tempo.
     sb.from('health_daily').select('*').gte('day', ymd(addDays(new Date(), -365))).order('day', { ascending: false }).limit(400),
-    sb.from('activities').select('*').gte('day', ymd(addDays(new Date(), -365))).order('start_time', { ascending: false }).limit(1500)
+    sb.from('activities').select('*').gte('day', ymd(addDays(new Date(), -365))).order('start_time', { ascending: false }).limit(1500),
+    // Briefing del mattino scritto dall'assistente (Claude). Se la tabella manca, la scheda non compare.
+    sb.from('briefings').select('*').eq('day', todayYmd()).maybeSingle()
   ]);
   for (const r of [t, c, e]) if (r.error) throw r.error;
   S.tasks = t.data || [];
@@ -257,6 +260,7 @@ async function loadAll() {
   S.expenses = e.data || [];
   S.healthDays = h.data || [];
   S.activities = a.data || [];
+  S.briefing = b.data || null;
   S.health = S.healthDays.find((x) => x.day === todayYmd()) || null;
   await loadNotes();
 }
@@ -1342,6 +1346,19 @@ function calendarsCardHtml() {
 }
 
 // ---------------------------------------------------------------- Viste
+// Briefing dell'assistente: frase di apertura e punti divisi per sezione (items = [{ section, text }]).
+function briefingCardHtml() {
+  const b = S.briefing;
+  if (!b || b.day !== todayYmd()) return '';
+  const items = Array.isArray(b.items) ? b.items.filter((x) => x && x.text) : [];
+  const sections = [...new Set(items.map((x) => x.section || 'Oggi'))];
+  return `<div class="card span2" id="briefingCard">
+    <p class="card-label"><span>Briefing</span><span class="mono">${new Date(b.updated_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span></p>
+    <p class="card-strong">${esc(b.headline)}</p>
+    ${sections.map((sec) => `<div class="brief-sec"><p class="brief-h">${esc(sec)}</p><ul>${items.filter((x) => (x.section || 'Oggi') === sec).map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>`).join('')}
+  </div>`;
+}
+
 function viewOggi() {
   const d = new Date();
   const wide = isWide();
@@ -1349,6 +1366,7 @@ function viewOggi() {
   if (!wide) {
     return `${headHtml(longDate(d), 'Oggi')}
     <div class="grid2">
+      ${briefingCardHtml()}
       ${nextCardHtml()}
       ${trainingCardHtml()}
       ${toggled}
@@ -1361,7 +1379,7 @@ function viewOggi() {
   return `${headHtml(longDate(d), 'Oggi')}
   <div class="desk">
     <div class="desk-left">
-      <div class="grid2">${nextCardHtml()}${trainingCardHtml()}${toggled}${tasksCardHtml()}${gcalCardHtml()}${bodyCardHtml()}</div>
+      <div class="grid2">${briefingCardHtml()}${nextCardHtml()}${trainingCardHtml()}${toggled}${tasksCardHtml()}${gcalCardHtml()}${bodyCardHtml()}</div>
       <div class="card"><p class="card-label"><span>Da smistare</span><span class="mono">${inbox().length}</span></p>${inboxListHtml(5)}
         <button class="link" data-action="go" data-id="settimana" style="align-self:flex-start">Smista in Settimana →</button></div>
     </div>
