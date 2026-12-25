@@ -72,7 +72,7 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   `editId`). Nuvola (`toBrain`): il pensiero diventa nota del database Note (foto caricate con la File Upload API), capture `status='brain'`,
   `brain_note_id`. Migration `20261102_thoughts_notion.sql`.
 - Turno del giorno (`shiftCardHtml()`, prima scheda di Oggi): eventi del calendario principale con titolo "Turno <codice>", creati
-  dall'assistente dal portale ADR. Il repo è pubblico: mai scrivere qui i turni.
+  dall'assistente dal portale ADR; luogo dell'evento = postazione iniziale (dalla mail serale di webrostering). Il repo è pubblico: mai scrivere qui i turni.
 - Modifiche allo schema: sempre con una migration (`apply_migration`), poi `get_advisors` (security).
 - Integrazioni (Notion, Garmin, Comandi Rapidi/Siri, Google Calendar, AI per "Decide Jarvis"): vanno come **Supabase Edge Functions**
   o **GitHub Actions** (cron). Le chiavi solo nei secret, mai nel codice. Il repo è pubblico.

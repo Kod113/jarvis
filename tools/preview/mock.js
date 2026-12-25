@@ -61,7 +61,7 @@ export function createClient(){
   const session = { user:{ id:'u1', email:'test@example.com' } };
   const at = (dayOffset, h, m) => { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(h, m, 0, 0); return d.toISOString(); };
   const events = [
-    { id:'g1', cal:'me', calName:'davsorm@gmail.com', primary:true, title:'Turno · Aeroporto', start:at(0,14,0), end:at(0,22,0), allDay:false },
+    { id:'g1', cal:'me', calName:'davsorm@gmail.com', primary:true, title:'Turno · Aeroporto', location:'T1 OVEST', start:at(0,14,0), end:at(0,22,0), allDay:false },
     { id:'g2', cal:'fam', calName:'Famiglia', primary:false, title:'Cena dai nonni', start:at(1,20,0), end:at(1,22,0), allDay:false },
     { id:'g3', cal:'me', calName:'davsorm@gmail.com', primary:true, title:'Turno · Aeroporto', start:at(2,6,0), end:at(2,14,0), allDay:false },
     { id:'g4', cal:'fam', calName:'Famiglia', primary:false, title:'Compleanno zia', start:add(4), end:add(5), allDay:true },

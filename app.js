@@ -1358,7 +1358,8 @@ function shiftCardHtml() {
   return `<button class="card span2 tile-btn" id="shiftCard" data-action="toggleDay" aria-expanded="${S.ui.showDay}">
     <span class="card-label"><span>${today ? esc(today.title) : 'Turno'}</span><span>${state}</span></span>
     ${today ? `<span class="card-big">${t2(today.start)}–${t2(today.end)}</span>` : '<span class="card-strong">Nessun turno oggi</span>'}
-    ${nextLabel ? `<span class="tl-meta">${nextLabel}</span>` : ''}
+    ${today ? `<span class="card-strong">${today.location ? 'Inizi a ' + esc(today.location) : 'Postazione non ancora disponibile'}</span>` : ''}
+    ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.location ? ' · ' + esc(next.location) : ''}</span>` : ''}
   </button>`;
 }
 
