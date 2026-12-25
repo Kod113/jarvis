@@ -24,6 +24,7 @@ const db = {
     { id:'e3', amount:10.99, description:'Spotify', category:'Abbonamenti', method:'manual', spent_at:new Date(Date.now()-864e5).toISOString() },
   ],
   brain_notes: [
+    { id: 'bt', title: 'Turni ADR', area: 'Varie', edited_at: '2026-12-01', has_images: false, notion_url: null, body: window.__SHIFTS ?? ['Formato: data · codice · orario · postazione', ...[[0, 'X100 · 10:00–16:10 · T9 PROVA'], [1, 'Riposo · - · -'], [2, 'X180 · 18:00–00:10 · -']].map(([n, t]) => add(n).split('-').reverse().join('/') + ' · ' + t)].join('\n') },
     { id: 'b1', title: 'FRASI DA SMISTARE', area: 'Crescita personale', edited_at: '2026-10-12', has_images: false, notion_url: 'https://www.notion.so/x', body: 'Cosa farebbe al mio posto una persona che stimo?\n---\nUccidi il mostro quando è piccolo\n\nLibertà è fare ciò che scegli' },
     { id: 'b2', title: 'Canzoni musica video genio mind', area: 'Corso Mind', edited_at: '2026-10-17', has_images: false, notion_url: 'https://www.notion.so/y', body: '[ ] working day and night\n[ ] the middle\n[x] bones\n[x] cant hold us\nLink: https://www.youtube.com/watch?v=abc' },
     { id: 'b3', title: 'Negoziazione', area: 'Comunicazione e relazioni', edited_at: '2026-02-11', has_images: false, notion_url: 'https://www.notion.so/z', body: 'Avversione alla perdita\n\nMirroring\n\nSilenzio (dopo proposte o domande)\n\nLabeling di emozioni' },

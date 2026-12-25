@@ -266,7 +266,26 @@ async function loadNotes() {
   const { data, error } = await sb.from('brain_notes').select('id, title, body, area, has_images, archived, edited_at, notion_url')
     .order('edited_at', { ascending: false }).limit(5000);
   if (error) { console.warn('brain_notes', error.message); return; }
-  S.notes = data || [];
+  // La nota "Turni ADR" serve solo alla scheda del turno: non compare tra le note della Mente.
+  S.shiftNote = (data || []).find((n) => n.title === SHIFT_NOTE) || null;
+  S.notes = (data || []).filter((n) => n.title !== SHIFT_NOTE);
+}
+// Turni aggiornati da Notion senza passare dalla Mente: all'apertura e al ritorno nell'app, al massimo ogni 30 minuti.
+const SHIFT_NOTE = 'Turni ADR';
+let shiftSyncAt = 0;
+async function shiftSync() {
+  if (Date.now() - Math.max(shiftSyncAt, S.brain.lastSync) < 30 * 60 * 1000 || S.brain.state === 'running' || thoughtBusy) return;
+  shiftSyncAt = Date.now();
+  thoughtBusy = true;
+  try {
+    const r = await brainCall('sync');
+    const before = S.shiftNote?.body;
+    await loadNotes();
+    const t = r.thoughts || {}, moved = t.pulled || t.imported || t.removed;
+    if (moved) await loadCaptures();
+    if ((moved || before !== S.shiftNote?.body) && !S.ui.editId && !S.ui.neId && !S.ui.evEdit) render();
+  } catch (err) { console.warn('turni da Notion', err.message); }
+  thoughtBusy = false;
 }
 async function loadCaptures() {
   const { data, error } = await sb.from('captures').select('*').in('status', ['inbox', 'archived']).order('created_at', { ascending: false }).limit(1000);
@@ -1342,23 +1361,42 @@ function calendarsCardHtml() {
 }
 
 // ---------------------------------------------------------------- Viste
-// Turno del giorno: eventi "Turno …" del calendario principale (li scrive l'assistente leggendo il portale ADR).
-// Senza turni in calendario da oggi in poi la scheda non compare.
+// Turno del giorno: righe "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione" della nota "Turni ADR" (la scrive l'automazione serale).
+// Se nella nota manca oggi, valgono gli eventi "Turno …" del calendario principale. Senza turni la scheda non compare.
+function shiftList() {
+  const rows = [];
+  for (const line of (S.shiftNote?.body || '').split('\n')) {
+    const m = line.match(/^\s*(\d\d)\/(\d\d)\/(\d{4})\s*·\s*([^·]+?)\s*·\s*([^·]+?)\s*·\s*(.+?)\s*$/);
+    if (!m) continue;
+    const [, d, mo, y, code, hours, post] = m;
+    const h = hours.match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
+    const row = { day: `${y}-${mo}-${d}`, title: h ? `Turno ${code}` : code, location: post === '-' ? '' : post };
+    if (h) {
+      row.start = new Date(+y, mo - 1, +d, +h[1], +h[2]);
+      row.end = new Date(+y, mo - 1, +d, +h[3], +h[4]);
+      if (row.end <= row.start) row.end.setDate(row.end.getDate() + 1); // finisce dopo mezzanotte
+    }
+    rows.push(row);
+  }
+  if (rows.some((x) => x.day === todayYmd())) return rows.sort((a, b) => a.day.localeCompare(b.day));
+  return S.events.filter((e) => e.primary && !e.allDay && !e.taskId && /^turno\b/i.test(e.title || '') && !evGone.has(`${e.cal}|${e.id}`))
+    .map((e) => ({ day: ymd(new Date(e.start)), title: e.title, location: e.location || '', start: new Date(e.start), end: new Date(e.end) }))
+    .sort((a, b) => a.start - b.start);
+}
 function shiftCardHtml() {
   const now = Date.now(), day = todayYmd();
-  const t2 = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  const shifts = S.events.filter((e) => e.primary && !e.allDay && !e.taskId && /^turno\b/i.test(e.title || '') && !evGone.has(`${e.cal}|${e.id}`))
-    .sort((a, b) => new Date(a.start) - new Date(b.start));
-  const today = shifts.find((e) => ymd(new Date(e.start)) === day);
-  const next = shifts.find((e) => ymd(new Date(e.start)) > day);
+  const t2 = (d) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const shifts = shiftList();
+  const today = shifts.find((e) => e.day === day);
+  const work = today?.start ? today : null;
+  const next = shifts.find((e) => e.start && e.day > day);
   if (!today && !next) return '';
-  const state = !today ? '' : new Date(today.end) <= now ? 'Finito' : new Date(today.start) <= now ? 'In corso' : 'Oggi';
-  const nextDay = next ? ymd(new Date(next.start)) : '';
-  const nextLabel = next ? `Prossimo: ${nextDay === ymd(addDays(new Date(), 1)) ? 'domani' : longDate(parseYmd(nextDay)).toLowerCase()}, ${t2(next.start)}–${t2(next.end)}` : '';
+  const state = !work ? '' : work.end <= now ? 'Finito' : work.start <= now ? 'In corso' : 'Oggi';
+  const nextLabel = next ? `Prossimo: ${next.day === ymd(addDays(new Date(), 1)) ? 'domani' : longDate(parseYmd(next.day)).toLowerCase()}, ${t2(next.start)}–${t2(next.end)}` : '';
   return `<button class="card span2 tile-btn" id="shiftCard" data-action="toggleDay" aria-expanded="${S.ui.showDay}">
-    <span class="card-label"><span>${today ? esc(today.title) : 'Turno'}</span><span>${state}</span></span>
-    ${today ? `<span class="card-big">${t2(today.start)}–${t2(today.end)}</span>` : '<span class="card-strong">Nessun turno oggi</span>'}
-    ${today ? `<span class="card-strong">${today.location ? 'Inizi a ' + esc(today.location) : 'Postazione non ancora disponibile'}</span>` : ''}
+    <span class="card-label"><span>${work ? esc(work.title) : 'Turno'}</span><span>${state}</span></span>
+    ${work ? `<span class="card-big">${t2(work.start)}–${t2(work.end)}</span>` : `<span class="card-strong">${today ? `Oggi ${esc(today.title.toLowerCase())}` : 'Nessun turno oggi'}</span>`}
+    ${work ? `<span class="card-strong">${work.location ? 'Inizi a ' + esc(work.location) : 'Postazione non ancora disponibile'}</span>` : ''}
     ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.location ? ' · ' + esc(next.location) : ''}</span>` : ''}
   </button>`;
 }
@@ -2581,6 +2619,7 @@ async function onSession(session) {
     maybeAutoRefreshGarmin();
     await loadGcal();
     render();
+    shiftSync();
     const g = new URLSearchParams(location.search).get('google');
     if (g) {
       history.replaceState(null, '', location.pathname);
@@ -2809,7 +2848,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !S.session) return;
   applyTheme();
   if (todayYmd() !== lastDay) { lastDay = todayYmd(); S.ui.weekSel = lastDay; S.ui.calSel = lastDay; }
-  try { await loadAll(); await loadEvents(true); render(); maybeAutoRefreshGarmin(); } catch { /* offline */ }
+  try { await loadAll(); await loadEvents(true); render(); maybeAutoRefreshGarmin(); shiftSync(); } catch { /* offline */ }
 });
 
 sb.auth.onAuthStateChange((event, session) => {
