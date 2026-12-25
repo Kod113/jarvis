@@ -59,7 +59,7 @@ function q(table){
       else if (op==='upsert'){ (window.__calls = window.__calls || []).push(['upsert', table, payload]); const ex=db[table].find(r=>r.id===payload.id); if (ex) Object.assign(ex,payload); else db[table].push({ ...payload }); data=null; }
       else if (op==='update'){ db[table].filter(r=>filt.every(([k,v])=>r[k]===v)).forEach(r=>Object.assign(r,payload)); data=null; }
       else if (op==='delete'){ db[table]=db[table].filter(r=>!filt.every(([k,v])=>r[k]===v)); data=null; }
-      else { data = JSON.parse(JSON.stringify(window.__FILTER_SELECT ? rows.filter(r=>filt.every(([k,v])=>r[k]===v)) : rows)); }
+      else { data = JSON.parse(JSON.stringify(window.__FILTER_SELECT || single ? rows.filter(r=>filt.every(([k,v])=>r[k]===v)) : rows)); if (single) data = data[0] || null; }
       return Promise.resolve({ data, error:null }).then(res, rej);
     }
   };
