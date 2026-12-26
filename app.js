@@ -1361,20 +1361,26 @@ function calendarsCardHtml() {
 }
 
 // ---------------------------------------------------------------- Viste
-// Turno del giorno: righe "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione" della nota "Turni ADR" (la scrive l'automazione serale).
+// Turno del giorno: righe "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione · HH:MM–HH:MM" della nota "Turni ADR" (la scrive l'automazione serale).
+// Il secondo orario, facoltativo, è quello della prima postazione: da lì viene la durata.
 // Se nella nota manca oggi, valgono gli eventi "Turno …" del calendario principale. Senza turni la scheda non compare.
 function shiftList() {
   const rows = [];
   for (const line of (S.shiftNote?.body || '').split('\n')) {
-    const m = line.match(/^\s*(\d\d)\/(\d\d)\/(\d{4})\s*·\s*([^·]+?)\s*·\s*([^·]+?)\s*·\s*(.+?)\s*$/);
+    const m = line.match(/^\s*(\d\d)\/(\d\d)\/(\d{4})\s*·\s*([^·]+?)\s*·\s*([^·]+?)\s*·\s*([^·]+?)(?:\s*·\s*([^·]+?))?\s*$/);
     if (!m) continue;
-    const [, d, mo, y, code, hours, post] = m;
+    const [, d, mo, y, code, hours, post, postHours] = m;
     const h = hours.match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
     const row = { day: `${y}-${mo}-${d}`, title: h ? `Turno ${code}` : code, location: post === '-' ? '' : post };
     if (h) {
       row.start = new Date(+y, mo - 1, +d, +h[1], +h[2]);
       row.end = new Date(+y, mo - 1, +d, +h[3], +h[4]);
       if (row.end <= row.start) row.end.setDate(row.end.getDate() + 1); // finisce dopo mezzanotte
+    }
+    const p = row.location && (postHours || '').match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
+    if (p) {
+      const min = ((+p[3] * 60 + +p[4]) - (+p[1] * 60 + +p[2]) + 1440) % 1440; // anche a cavallo di mezzanotte
+      if (min) { row.postMin = min; row.postFrom = `${p[1]}:${p[2]}`; row.postTo = `${p[3]}:${p[4]}`; }
     }
     rows.push(row);
   }
@@ -1383,6 +1389,7 @@ function shiftList() {
     .map((e) => ({ day: ymd(new Date(e.start)), title: e.title, location: e.location || '', start: new Date(e.start), end: new Date(e.end) }))
     .sort((a, b) => a.start - b.start);
 }
+const postDur = (min) => [min >= 60 ? `${Math.floor(min / 60)} h` : '', min % 60 ? `${min % 60} min` : ''].filter(Boolean).join(' ');
 function shiftCardHtml() {
   const now = Date.now(), day = todayYmd();
   const t2 = (d) => d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -1397,7 +1404,8 @@ function shiftCardHtml() {
     <span class="card-label"><span>${work ? esc(work.title) : 'Turno'}</span><span>${state}</span></span>
     ${work ? `<span class="card-big">${t2(work.start)}–${t2(work.end)}</span>` : `<span class="card-strong">${today ? `Oggi ${esc(today.title.toLowerCase())}` : 'Nessun turno oggi'}</span>`}
     ${work ? `<span class="card-strong">${work.location ? 'Inizi a ' + esc(work.location) : 'Postazione non ancora disponibile'}</span>` : ''}
-    ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.location ? ' · ' + esc(next.location) : ''}</span>` : ''}
+    ${work?.postMin ? `<span class="tl-meta">Prima postazione: ${postDur(work.postMin)} · ${work.postFrom}–${work.postTo}</span>` : ''}
+    ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.location ? ' · ' + esc(next.location) + (next.postMin ? ` (${postDur(next.postMin)})` : '') : ''}</span>` : ''}
   </button>`;
 }
 
