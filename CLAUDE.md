@@ -76,6 +76,10 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   postazione: la scheda ne mostra durata e orari), scritta dall'automazione serale di Claude e copiata in `brain_notes` da `brain`.
   `shiftSync()` la aggiorna all'apertura (max ogni 30 min); la nota non compare nella Mente (`SHIFT_NOTE`). Se manca oggi, riserva: eventi
   "Turno <codice>" del calendario principale, che inserisce David (l'assistente NON scrive turni in calendario). Il repo è pubblico: mai scrivere qui i turni.
+- **Flash** (`flash/`, https://kod113.github.io/jarvis/flash/): app separata di flashcard con ripetizione spaziata (SM-2 semplificato, `next()`),
+  tutta in `flash/index.html`, con icona e manifest propri. Stesso progetto Supabase e stesso accesso di Jarvis; tabelle `flash_decks` e
+  `flash_cards` (RLS del proprietario), migration `20261227_flash.sql`. DA FARE: la migration NON è ancora applicata (il 27/12/2026 il
+  connettore Supabase non aveva accesso al progetto `jarvis`); finché manca, l'app dice che il database non è pronto. Togliere questo avviso quando è fatta.
 - Modifiche allo schema: sempre con una migration (`apply_migration`), poi `get_advisors` (security).
 - Integrazioni (Notion, Garmin, Comandi Rapidi/Siri, Google Calendar, AI per "Decide Jarvis"): vanno come **Supabase Edge Functions**
   o **GitHub Actions** (cron). Le chiavi solo nei secret, mai nel codice. Il repo è pubblico.

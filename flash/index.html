@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Flash</title>
+<meta name="description" content="Flashcard e ripetizione spaziata">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd91a" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#1b1733" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Flash">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd91a,#1b1733);--ink:light-dark(#17130a,#f6f2ff);--card:light-dark(#fff,#2b2552);--soft:light-dark(#5b4c00,#bdb4e0);--mut:light-dark(#66604f,#bdb4e0);--line:light-dark(#dcd6c4,#51487f);--bolt:light-dark(#fff,#ffe03a);--pri:light-dark(#17130a,#ffe03a);--prit:light-dark(#ffe03a,#17130a);--red:light-dark(#c4240f,#ff8d7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;min-height:100%;margin:auto;padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,9vw,48px);line-height:1.05;font-weight:800;overflow-wrap:anywhere}h2{font-size:22px;line-height:1.2}
+button{font:600 16px/1.2 Lexend,system-ui,sans-serif;color:inherit;background:none;border:0;min-height:44px;padding:10px 14px;border-radius:14px;cursor:pointer;touch-action:manipulation}
+.pri{background:var(--pri);color:var(--prit)}.big{min-height:56px;font-size:18px;padding:14px 24px}
+.sec{border:2px solid currentColor}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{font:16px/1.45 Lexend,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:11px 14px;width:100%}
+textarea{resize:vertical}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{display:flex;align-items:center;gap:6px;min-height:48px;margin-bottom:12px}.top b{font-size:22px;font-weight:800;flex:1}
+.top svg{width:26px;height:34px;flex:none}.top .back{margin-left:-14px}
+.hero{position:relative;padding:20px 0 28px;min-height:270px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:16px}
+.hero>svg{position:absolute;right:-6px;top:-34px;height:calc(100% + 20px);width:58%;z-index:0}
+.hero>*{position:relative}.hero .n{font-size:clamp(88px,27vw,150px);line-height:.85;font-weight:800;letter-spacing:-.04em}
+.hero p{font-size:18px;font-weight:600;max-width:15em}
+.hero.e{padding-top:250px}.hero.e>svg{left:0;right:auto;top:0;height:230px;width:153px}
+.list{background:var(--card);border-radius:22px;overflow:hidden;list-style:none;margin:12px 0 0;padding:0}
+.list li{display:flex;align-items:center;border-top:1px solid var(--line)}.list li:first-child{border:0}
+.list .open{flex:1;text-align:left;padding:14px 18px;border-radius:0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.list :focus-visible{outline-offset:-4px}
+.list small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:3px}
+.go{margin-right:12px;min-width:56px;background:var(--pri);color:var(--prit)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row h2{flex:1}
+.empty{background:var(--card);border-radius:22px;padding:24px;margin-top:12px;display:grid;gap:14px;justify-items:start}
+.study{flex:1;display:flex;flex-direction:column;gap:14px}
+.bar{height:8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 18%,transparent)}.bar i{display:block;height:100%;border-radius:9px;background:var(--ink);transition:width .25s}
+.fc{flex:1;min-height:340px;display:flex;flex-direction:column;background:var(--card);border-radius:28px;overflow:hidden;cursor:pointer}
+.fc div{flex:1;display:grid;place-content:center;text-align:center;padding:28px 22px;font-size:clamp(20px,5.6vw,28px);line-height:1.35;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.fc .a{background:var(--pri);color:var(--prit);padding-top:64px;clip-path:polygon(0 34px,56% 0,47% 26px,100% 8px,100% 100%,0 100%);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.gr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.gr button{background:var(--card);padding:12px 2px;font-size:15px}.gr small{display:block;font-size:13px;font-weight:400;color:var(--mut);margin-top:4px}
+dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);padding:22px;width:min(520px,calc(100vw - 24px));max-height:88dvh;margin:5dvh auto auto}
+dialog::backdrop{background:#0b0818a6}
+form{display:grid;gap:14px}label{display:grid;gap:6px;font-weight:600}form p{font-size:15px;color:var(--mut)}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.del{color:var(--red);margin-right:auto;padding-left:0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:light-dark(#17130a,#f6f2ff);color:light-dark(#fff,#17130a);border-radius:16px;padding:6px 18px;display:flex;align-items:center;gap:8px;min-height:52px;width:max-content;max-width:calc(100vw - 32px)}
+#note{font-size:15px;font-weight:600;margin-bottom:10px}
+</style>
+<main><p id="note" role="status" hidden></p><div id="app" style="display:contents"><p>Carico le carte…</p></div></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button">Annulla</button></div>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const bolt='<svg viewBox="0 0 100 150" aria-hidden="true"><path fill="var(--bolt)" d="M64 0 8 84h34L28 150 92 58H56z"/></svg>';
+const NEW=20; // carte nuove al giorno per mazzo
+let db=null,D=new Map,C=new Map,okD=false,okC=false,view='home',deck=null,S=null,q='';
+
+/* ---------- date e ripetizione spaziata (SM-2 semplificato) ---------- */
+const day=(n=0)=>{const d=new Date;d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function next(c,g){ // g: 0 di nuovo, 1 difficile, 2 bene, 3 facile
+  let e=c.ease||2.5,iv=c.iv||0,r=c.reps||0;
+  if(g===0)return{iv:0,reps:0,ease:Math.max(1.3,e-.2)};
+  const hard=iv?Math.max(iv+1,Math.round(iv*1.2)):1;
+  const good=!iv?1:r===1?Math.max(3,hard+1):Math.max(hard+1,Math.round(iv*e));
+  const easy=!iv?4:Math.max(good+1,Math.round(iv*e*1.3));
+  return{iv:Math.min(3650,[0,hard,good,easy][g]),reps:r+1,ease:Math.max(1.3,e+[0,-.15,0,.15][g])};
+}
+const span=n=>!n?'tra poco':n===1?'1 giorno':n<30?n+' giorni':n<365?Math.round(n/30)+(Math.round(n/30)===1?' mese':' mesi'):(n/365).toFixed(1).replace('.',',').replace(',0','')+' anni';
+const cards=id=>[...C.values()].filter(c=>D.has(c.deck)&&(!id||c.deck===id));
+function due(id){
+  if(!id)return[...D.keys()].flatMap(due);
+  const t=day(),all=cards(id),left=Math.max(0,NEW-all.filter(c=>c.first===t).length);
+  return[...all.filter(c=>c.first&&c.due<=t).sort((a,b)=>a.due<b.due?-1:1),...all.filter(c=>!c.first).sort((a,b)=>a.made-b.made).slice(0,left)];
+}
+
+/* ---------- salvataggio ---------- */
+const chain={};
+const body=({id,...x})=>x;
+function save(path,fn){
+  const run=async()=>{try{await fn(db.doc(path))}catch(e){
+    if(e?.code!=='unavailable'&&e?.code!=='resource_exhausted')throw e;
+    await new Promise(r=>setTimeout(r,900+Math.random()*900));await fn(db.doc(path))}};
+  const p=(chain[path]||Promise.resolve()).catch(()=>{}).then(run);chain[path]=p;
+  return p.then(()=>true,e=>{toast(e?.code==='quota_exceeded'?'Spazio esaurito: elimina qualche carta.':'Non sono riuscito a salvare. Riprova.');return false});
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const newCard=(dk,front,back,i=0)=>({deck:dk,front,back,made:Date.now()+i});
+const T=$('#toast');let tt;function toast(msg,undo){const t=T;(dlg.open?dlg:document.body).append(t);t.hidden=false;t.firstChild.textContent=msg;const b=t.lastChild;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?7000:4000)}
+
+/* ---------- viste ---------- */
+const plur=(n,a,b)=>n+' '+(n===1?a:b);
+function draw(){
+  if(!okD||!okC)return;
+  if(view==='deck'&&!D.has(deck))view='home';
+  if(view==='home')home();else if(view==='deck')deckView();else study();
+}
+const go=(v,d=null)=>{view=v;deck=d;q='';draw();scrollTo(0,0)};
+function home(){
+  const n=due().length,ds=[...D.values()].sort((a,b)=>a.name.localeCompare(b.name,'it'));
+  app.innerHTML=`<div class="top">${bolt}<b>Flash</b></div>`+(!ds.length?
+  `<section class="hero e">${bolt}<h1>Crea il primo mazzo</h1><p>Un mazzo per argomento, poi le carte con domanda e risposta.</p><button class="pri big" data-a="newdeck">Nuovo mazzo</button></section>`:
+  `<section class="hero">${bolt}<span class="n">${n}</span><p>${n?(n===1?'carta':'carte')+' da ripassare oggi':C.size?'Per oggi hai finito.':'Aggiungi le prime carte a un mazzo.'}</p>${n?'<button class="pri big" data-a="study">Ripassa tutto</button>':''}</section>
+  <div class="row"><h2>Mazzi</h2><button class="sec" data-a="newdeck">Nuovo mazzo</button></div>
+  <ul class="list">${ds.map(d=>{const k=due(d.id).length;return`<li><button class="open" data-a="open" data-id="${esc(d.id)}">${esc(d.name)}<small>${plur(cards(d.id).length,'carta','carte')}</small></button>${k?`<button class="go" data-a="study" data-id="${esc(d.id)}" aria-label="Ripassa ${k} di ${esc(d.name)}">${k}</button>`:''}</li>`}).join('')}</ul>`);
+}
+function deckView(){
+  const d=D.get(deck),n=due(deck).length,all=cards(deck);
+  if(app.dataset.v!==deck||!$('#q')||!all.length){
+    app.innerHTML=`<div class="top"><button class="back" data-a="home">‹ Mazzi</button><b></b><button data-a="editdeck">Modifica</button></div>
+    <h1 id="dn"></h1><p id="dc" style="margin:8px 0 18px;font-weight:600"></p>
+    <div class="row"><button class="pri big" id="rs" data-a="study" data-id="${esc(deck)}"></button><button class="sec" data-a="newcard">Nuova carta</button><button class="sec" data-a="import">Importa lista</button></div>
+    ${all.length?`<input id="q" type="search" placeholder="Cerca tra le carte" aria-label="Cerca tra le carte" style="margin-top:20px"><ul class="list" id="cl"></ul>`:`<div class="empty"><h2>Mazzo vuoto</h2><p>Aggiungi una carta alla volta, oppure incolla una lista intera.</p></div>`}`;
+    if($('#q')){$('#q').value=q;$('#q').oninput=e=>{q=e.target.value;list()}}
+  }
+  app.dataset.v=deck;
+  $('#dn').textContent=d.name;$('#dc').textContent=plur(all.length,'carta','carte')+(n?`, ${n} da ripassare oggi`:all.length?', niente da ripassare oggi':'');
+  $('#rs').textContent='Ripassa '+n;$('#rs').hidden=!n;if(all.length)list();
+}
+let max=100;
+function list(){
+  const t=day(),s=q.trim().toLowerCase(),r=cards(deck).filter(c=>!s||(c.front+' '+c.back).toLowerCase().includes(s)).sort((a,b)=>b.made-a.made);
+  const when=c=>!c.first?'Nuova':c.due<=t?'Da ripassare oggi':'Prossimo ripasso '+c.due.split('-').reverse().join('/');
+  $('#cl').innerHTML=r.slice(0,max).map(c=>`<li><button class="open" data-a="editcard" data-id="${esc(c.id)}">${esc(c.front)}<small>${esc(c.back)}</small><small>${when(c)}</small></button></li>`).join('')+(r.length>max?'<li><button class="open" data-a="more">Mostra altre</button></li>':'')||'<li><span class="open">Nessuna carta trovata</span></li>';
+}
+function start(id){
+  T.hidden=true;const ids=due(id||null).map(c=>c.id);if(!ids.length)return;
+  S={deck:id||null,q:ids,done:0,show:false,hist:[]};view='study';study(true);scrollTo(0,0);
+}
+function study(force){
+  while(S.q.length&&!C.has(S.q[0]))S.q.shift();
+  const c=C.get(S.q[0]),key=c?[c.id,c.front,c.back,S.show,S.done,S.q.length].join('|'):'fine'+S.done;
+  if(!force&&S.key===key)return;S.key=key;
+  const undo=S.hist.length?'<button data-a="undo">Annulla</button>':'';
+  if(!c){app.innerHTML=`<div class="top"><button class="back" data-a="exit">‹ Esci</button><b></b>${undo}</div><section class="hero e">${bolt}<h1>Ripasso finito</h1><p>${plur(S.done,'carta ripassata','carte ripassate')}. Le prossime tornano da sole quando serve.</p><button class="pri big" data-a="exit">Torna ai mazzi</button></section>`;return}
+  app.innerHTML=`<div class="study"><div class="top" style="margin:0"><button class="back" data-a="exit">‹ Esci</button><b style="font-size:15px;text-align:center">${plur(S.q.length,'rimasta','rimaste')}</b>${undo}<button data-a="editcard" data-id="${esc(c.id)}">Modifica</button></div>
+  <div class="bar"><i style="width:${100*S.done/(S.done+S.q.length)}%"></i></div>
+  <div class="fc" data-a="show"><div>${esc(c.front)}</div>${S.show?`<div class="a">${esc(c.back)}</div>`:''}</div>
+  ${S.show?`<div class="gr">${['Di nuovo','Difficile','Bene','Facile'].map((l,g)=>`<button data-a="grade" data-g="${g}">${l}<small>${span(next(c,g).iv)}</small></button>`).join('')}</div>`:'<button class="pri big" data-a="show">Mostra risposta</button>'}</div>`;
+}
+function grade(g){
+  const c=C.get(S.q[0]);if(!c||!S.show)return;
+  const x=next(c,g),up={...x,due:day(x.iv),first:c.first||day()};
+  S.hist.push({c,q:[...S.q],done:S.done});
+  S.q.shift();if(g===0)S.q.splice(Math.min(4,S.q.length),0,c.id);else S.done++;
+  S.show=false;C.set(c.id,{...c,...up});study();save('cards/'+c.id,r=>r.update(up));
+}
+
+/* ---------- finestre ---------- */
+let F=null;
+function form(kind,id,vals){
+  F={kind,id};const c=C.get(id),d=D.get(deck);
+  const end=(del,ok,x='')=>`<div class="end">${del?`<button type="button" class="del" data-a="${del}">Elimina</button>`:''}<button type="button" data-a="close">Chiudi</button>${x}<button class="pri">${ok}</button></div>`;
+  const cf=(a,b)=>`<label>Domanda<textarea id="f1" rows="3" required>${esc(a)}</textarea></label><label>Risposta<textarea id="f2" rows="3" required>${esc(b)}</textarea></label>`;
+  dlg.innerHTML='<form>'+({
+    newdeck:()=>`<h2>Nuovo mazzo</h2><label>Nome<input id="f1" required maxlength="80" autocomplete="off"></label>`+end('','Crea'),
+    editdeck:()=>`<h2>Modifica mazzo</h2><label>Nome<input id="f1" required maxlength="80" autocomplete="off" value="${esc(d?.name)}"></label>`+end('askdeck','Salva'),
+    askdeck:()=>`<h2>Eliminare “${esc(d?.name)}”?</h2><p>Vengono eliminate anche le sue ${cards(deck).length} carte. Non si può annullare.</p>`+end('','Elimina mazzo'),
+    newcard:()=>'<h2>Nuova carta</h2>'+cf('','')+end('','Aggiungi'),
+    editcard:()=>'<h2>Modifica carta</h2>'+cf(c?.front,c?.back)+end('delcard','Salva'),
+    import:()=>`<h2>Importa lista</h2><p>Una carta per riga, con domanda e risposta separate da punto e virgola.</p><textarea id="f1" rows="9" required aria-label="Lista di carte" placeholder="Porta di HTTPS ; 443&#10;Porta di SSH ; 22"></textarea><p id="cnt"></p>`+end('','Importa')
+  })[kind]()+'</form>';
+  if(vals)vals.forEach((v,i)=>{const e=$('#f'+(i+1));if(e&&v!=null)e.value=v});
+  const cnt=()=>{if(kind==='import')$('#cnt').textContent=$('#f1').value.trim()?plur(parse($('#f1').value).length,'carta riconosciuta','carte riconosciute'):''};
+  dlg.oninput=cnt;cnt();if(!dlg.open)dlg.showModal();$('#f1')?.focus();
+}
+const parse=t=>t.split('\n').map(l=>{const m=l.match(/^(.*?)(?:\t|;)(.*)$/);return m&&m[1].trim()&&m[2].trim()?[m[1].trim(),m[2].trim()]:null}).filter(Boolean);
+dlg.addEventListener('close',()=>{F=null;document.body.append(T)});
+dlg.addEventListener('submit',async e=>{
+  e.preventDefault();const b=e.submitter||dlg.querySelector('.pri');if(b.disabled)return;
+  const{kind,id}=F,a=$('#f1')?.value.trim(),z=$('#f2')?.value.trim(),dk=deck;
+  if(($('#f1')&&!a)||($('#f2')&&!z))return toast('Compila tutti i campi.');
+  b.disabled=true;let ok;
+  if(kind==='newdeck'){const n=uid();ok=await save('decks/'+n,r=>r.set({name:a,made:Date.now()}));if(ok){D.has(n)||D.set(n,{id:n,name:a});dlg.close();go('deck',n)}}
+  else if(kind==='editdeck'){ok=await save('decks/'+dk,r=>r.update({name:a}));if(ok)dlg.close()}
+  else if(kind==='editcard'){ok=await save('cards/'+id,r=>r.update({front:a,back:z}));if(ok)dlg.close()}
+  else if(kind==='newcard'){const x=newCard(dk,a,z);ok=await save('cards/'+uid(),r=>r.set(x));if(ok&&F?.kind==='newcard'){$('#f1').value=$('#f2').value='';$('#f1').focus();toast('Carta aggiunta')}}
+  else if(kind==='import'){
+    const L=parse(a);if(!L.length){b.disabled=false;return toast('Nessuna carta riconosciuta: metti ; tra domanda e risposta.')}
+    let i=0;for(;i<L.length;i++){b.textContent=`${i+1} di ${L.length}`;if(!await save('cards/'+uid(),r=>r.set(newCard(dk,...L[i],i))))break}
+    if(i===L.length){dlg.close();toast(plur(i,'carta importata','carte importate'))}
+    else if(F?.kind==='import'){$('#f1').value=L.slice(i).map(x=>x.join(' ; ')).join('\n');b.textContent='Importa'}
+  }
+  else if(kind==='askdeck'){if(await save('decks/'+dk,r=>r.delete())){D.delete(dk);dlg.close();go('home')}}
+  b.disabled=false;
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='home')go('home');
+  else if(a==='open'){max=100;go('deck',id)}
+  else if(a==='study')start(id);
+  else if(a==='show'){if(!S.show){S.show=true;study()}}
+  else if(a==='grade')grade(+b.dataset.g);
+  else if(a==='exit'){const d=S.deck;d&&D.has(d)?go('deck',d):go('home')}
+  else if(a==='undo'){const h=S.hist.pop();S.q=h.q;S.done=h.done;S.show=true;C.set(h.c.id,h.c);study(true);save('cards/'+h.c.id,r=>r.set(body(h.c)))}
+  else if(a==='more'){max+=100;list()}
+  else if(a==='close')dlg.close();
+  else if(a==='delcard'){const c=C.get(F.id);dlg.close();if(!c)return;save('cards/'+c.id,r=>r.delete()).then(ok=>ok&&toast('Carta eliminata',()=>save('cards/'+c.id,r=>r.set(body(c)))))}
+  else form(a,id);
+});
+addEventListener('keydown',e=>{
+  if(view!=='study'||dlg.open||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key===' '||e.key==='Enter'){if(e.target.closest?.('button'))return;e.preventDefault();if(S.q.length&&!S.show){S.show=true;study()}}
+  else if(S.show&&'1234'.includes(e.key))grade(+e.key-1);
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view!=='study')draw()});
+
+/* ---------- avvio ---------- */
+const note=t=>{$('#note').hidden=!t;$('#note').textContent=t||''};
+// Dati su Supabase (stesso progetto e stesso account di Jarvis), protetti da RLS. La chiave "publishable" è pubblica per definizione.
+const URL_='https://ywebxcgltxvxgqptjuxk.supabase.co',KEY='sb_publishable_DwYEydqU99Tkku7IsLyEiA_VSasIE9Z';
+const COLS={decks:['name','made'],cards:['deck','front','back','made','iv','reps','ease','due','first']};
+let sb=null,uidMe=null,rev=0,pend=0;
+const M={decks:new Map,cards:new Map};
+const cache={get(){try{return JSON.parse(localStorage.getItem('flash:'+uidMe))}catch{return null}},set(){try{localStorage.setItem('flash:'+uidMe,JSON.stringify({decks:[...M.decks.values()],cards:[...M.cards.values()]}))}catch{}}};
+function emit(){D=new Map(M.decks);C=new Map([...M.cards].filter(([,c])=>M.decks.has(c.deck)));okD=okC=true;cache.set();draw()}
+const fail=(error,status)=>({code:!status||status>=500?'unavailable':'refused',message:error.message});
+// Applica subito la modifica sullo schermo, poi la salva; se il salvataggio fallisce la ritira.
+async function write(t,id,row,req){
+  const old=M[t].get(id);rev++;pend++;row?M[t].set(id,row):M[t].delete(id);emit();
+  try{const{error,status}=await req();if(error)throw fail(error,status)}
+  catch(e){old?M[t].set(id,old):M[t].delete(id);emit();throw e.code?e:{code:'unavailable'}}
+  finally{pend--;rev++}
+}
+const store={doc(path){const[t,id]=path.split('/'),T_=()=>sb.from('flash_'+t);return{
+  set:d=>{const x={id,...Object.fromEntries(COLS[t].map(k=>[k,d[k]??null]))};return write(t,id,x,()=>T_().upsert(x))},
+  update:d=>write(t,id,{...M[t].get(id),...d},()=>T_().update(d).eq('id',id)),
+  delete:()=>write(t,id,null,()=>T_().delete().eq('id',id))}}};
+async function all(t){const out=[];for(let a=0;;a+=1000){const{data,error,status}=await sb.from('flash_'+t).select(['id',...COLS[t]].join()).order('id').range(a,a+999);if(error)throw fail(error,status);out.push(...data);if(data.length<1000)return out}}
+async function load(){
+  if(pend)return;const v=rev,me=uidMe;
+  try{const[d,c]=await Promise.all([all('decks'),all('cards')]);
+    if(v!==rev||me!==uidMe)return;
+    M.decks=new Map(d.map(x=>[x.id,x]));M.cards=new Map(c.map(x=>[x.id,x]));note('');emit();
+  }catch(e){note(e.code==='refused'?'Il database di Flash non è ancora pronto.':okD?'Sei offline: vedi le carte dell’ultima volta.':'Non riesco a raggiungere le tue carte. Controlla la connessione.')}
+}
+function login(err=''){
+  app.innerHTML=`<div class="top">${bolt}<b>Flash</b></div><form id="login"><h1>Accedi</h1><p style="color:var(--ink)">Stessa email e password di Jarvis.</p><label>Email<input id="em" name="email" type="email" autocomplete="username" autocapitalize="none" required></label><label>Password<input id="pw" name="password" type="password" autocomplete="current-password" required></label><p id="le" role="alert" style="color:var(--ink);font-weight:600">${esc(err)}</p><button class="pri big">Entra</button></form>`;
+  $('#login').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;
+    const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+    if(error&&$('#le')){b.disabled=false;$('#le').textContent=error.message==='Invalid login credentials'?'Email o password non corretti.':'Accesso non riuscito. Controlla la connessione e riprova.'}};
+}
+function session(s){
+  const me=s?.user?.id||null;if(me===uidMe&&(me||$('#login')))return;
+  uidMe=me;okD=okC=false;M.decks=new Map;M.cards=new Map;note('');if(dlg.open)dlg.close();view='home';
+  if(!me)return login();
+  const k=cache.get();if(k){M.decks=new Map(k.decks.map(x=>[x.id,x]));M.cards=new Map(k.cards.map(x=>[x.id,x]));emit()}else app.innerHTML='<p>Carico le carte…</p>';
+  load();
+}
+async function boot(){
+  try{const{createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm');
+    sb=createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});db=store;
+  }catch{app.innerHTML='<h1>Sei offline</h1><p style="margin:12px 0">Flash ha bisogno della connessione per aprirsi.</p><button class="pri big" onclick="location.reload()">Riprova</button>';return}
+  sb.auth.onAuthStateChange((_,s)=>setTimeout(()=>session(s),0));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&uidMe)load()});addEventListener('online',()=>uidMe&&load());
+}
+boot();
+}
+</script></body></html>
