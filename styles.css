@@ -224,6 +224,10 @@ button.task-title { border: 0; background: transparent; padding: 0; text-align: 
 .tl-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-bottom: 12px; }
 .tl-title { font-size: 15px; font-weight: 500; }
 .tl-meta { font-size: 12px; color: var(--muted); }
+.shift-posts { display: flex; flex-direction: column; gap: 8px; }
+.shift-post { display: flex; gap: 10px; align-items: baseline; }
+.shift-post > .n { flex: none; min-width: 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shift-post > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tl-row.past .tl-dot { background: var(--check-off); border-color: var(--check-off); }
 .tl-row.past .tl-title { color: var(--muted); text-decoration: line-through; font-weight: 400; }
 .tl-row.is-task .tl-dot { border-color: var(--accent); }

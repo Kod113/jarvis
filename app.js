@@ -1362,7 +1362,7 @@ function calendarsCardHtml() {
 
 // ---------------------------------------------------------------- Viste
 // Turno del giorno: righe "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione · HH:MM–HH:MM" della nota "Turni ADR" (la scrive l'automazione serale).
-// Il secondo orario, facoltativo, è quello della prima postazione: da lì viene la durata.
+// Più postazioni nello stesso turno: in ordine, separate da " + ". Il secondo orario, facoltativo, è quello della prima: da lì viene la durata.
 // Se nella nota manca oggi, valgono gli eventi "Turno …" del calendario principale. Senza turni la scheda non compare.
 function shiftList() {
   const rows = [];
@@ -1371,13 +1371,13 @@ function shiftList() {
     if (!m) continue;
     const [, d, mo, y, code, hours, post, postHours] = m;
     const h = hours.match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
-    const row = { day: `${y}-${mo}-${d}`, title: h ? `Turno ${code}` : code, location: post === '-' ? '' : post };
+    const row = { day: `${y}-${mo}-${d}`, title: h ? `Turno ${code}` : code, posts: post === '-' ? [] : post.split(/\s+\+\s+/).filter(Boolean) };
     if (h) {
       row.start = new Date(+y, mo - 1, +d, +h[1], +h[2]);
       row.end = new Date(+y, mo - 1, +d, +h[3], +h[4]);
       if (row.end <= row.start) row.end.setDate(row.end.getDate() + 1); // finisce dopo mezzanotte
     }
-    const p = row.location && (postHours || '').match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
+    const p = row.posts.length && (postHours || '').match(/^(\d\d):(\d\d)\s*[–-]\s*(\d\d):(\d\d)$/);
     if (p) {
       const min = ((+p[3] * 60 + +p[4]) - (+p[1] * 60 + +p[2]) + 1440) % 1440; // anche a cavallo di mezzanotte
       if (min) { row.postMin = min; row.postFrom = `${p[1]}:${p[2]}`; row.postTo = `${p[3]}:${p[4]}`; }
@@ -1386,7 +1386,7 @@ function shiftList() {
   }
   if (rows.some((x) => x.day === todayYmd())) return rows.sort((a, b) => a.day.localeCompare(b.day));
   return S.events.filter((e) => e.primary && !e.allDay && !e.taskId && /^turno\b/i.test(e.title || '') && !evGone.has(`${e.cal}|${e.id}`))
-    .map((e) => ({ day: ymd(new Date(e.start)), title: e.title, location: e.location || '', start: new Date(e.start), end: new Date(e.end) }))
+    .map((e) => ({ day: ymd(new Date(e.start)), title: e.title, posts: e.location ? [e.location] : [], start: new Date(e.start), end: new Date(e.end) }))
     .sort((a, b) => a.start - b.start);
 }
 const postDur = (min) => [min >= 60 ? `${Math.floor(min / 60)} h` : '', min % 60 ? `${min % 60} min` : ''].filter(Boolean).join(' ');
@@ -1403,9 +1403,9 @@ function shiftCardHtml() {
   return `<button class="card span2 tile-btn" id="shiftCard" data-action="toggleDay" aria-expanded="${S.ui.showDay}">
     <span class="card-label"><span>${work ? esc(work.title) : 'Turno'}</span><span>${state}</span></span>
     ${work ? `<span class="card-big">${t2(work.start)}–${t2(work.end)}</span>` : `<span class="card-strong">${today ? `Oggi ${esc(today.title.toLowerCase())}` : 'Nessun turno oggi'}</span>`}
-    ${work ? `<span class="card-strong">${work.location ? 'Inizi a ' + esc(work.location) : 'Postazione non ancora disponibile'}</span>` : ''}
-    ${work?.postMin ? `<span class="tl-meta">Prima postazione: ${postDur(work.postMin)} · ${work.postFrom}–${work.postTo}</span>` : ''}
-    ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.location ? ' · ' + esc(next.location) + (next.postMin ? ` (${postDur(next.postMin)})` : '') : ''}</span>` : ''}
+    ${work && !work.posts.length ? '<span class="card-strong">Postazione non ancora disponibile</span>' : ''}
+    ${work?.posts.length ? `<span class="shift-posts">${work.posts.map((p, i) => `<span class="shift-post"><span class="n">${i + 1}</span><span><span class="card-strong">${esc(p)}</span>${!i && work.postMin ? `<span class="tl-meta">${postDur(work.postMin)} · ${work.postFrom}–${work.postTo}</span>` : ''}</span></span>`).join('')}</span>` : ''}
+    ${nextLabel ? `<span class="tl-meta">${nextLabel}${next.posts.length ? ' · ' + esc(next.posts[0]) + (next.postMin ? ` (${postDur(next.postMin)})` : '') + next.posts.slice(1).map((p) => ', ' + esc(p)).join('') : ''}</span>` : ''}
   </button>`;
 }
 

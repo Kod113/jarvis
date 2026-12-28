@@ -72,8 +72,9 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   `editId`). Nuvola (`toBrain`): il pensiero diventa nota del database Note (foto caricate con la File Upload API), capture `status='brain'`,
   `brain_note_id`. Migration `20261102_thoughts_notion.sql`.
 - Turno del giorno (`shiftCardHtml()`, prima scheda di Oggi): legge la nota Notion "Turni ADR" del database Note (righe
-  "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione · HH:MM–HH:MM", "-" = vuoto; il secondo orario, facoltativo, è quello della prima
-  postazione: la scheda ne mostra durata e orari), scritta dall'automazione serale di Claude e copiata in `brain_notes` da `brain`.
+  "GG/MM/AAAA · codice · HH:MM–HH:MM · postazione · HH:MM–HH:MM", "-" = vuoto; più postazioni nello stesso turno: in ordine,
+  separate da " + "; il secondo orario, facoltativo, è quello della prima: la scheda le elenca tutte e della prima mostra durata e orari,
+  perché il portale ADR non dà gli orari delle altre), scritta dall'automazione serale di Claude e copiata in `brain_notes` da `brain`.
   `shiftSync()` la aggiorna all'apertura (max ogni 30 min); la nota non compare nella Mente (`SHIFT_NOTE`). Se manca oggi, riserva: eventi
   "Turno <codice>" del calendario principale, che inserisce David (l'assistente NON scrive turni in calendario). Il repo è pubblico: mai scrivere qui i turni.
 - **Flash** (`flash/`, https://kod113.github.io/jarvis/flash/): app separata di flashcard con ripetizione spaziata (SM-2 semplificato, `next()`),
