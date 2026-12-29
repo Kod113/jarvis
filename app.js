@@ -55,6 +55,9 @@ const I = {
   nfc: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 7a7 7 0 0 1 0 10M12 4a11 11 0 0 1 0 16M4 10a3 3 0 0 1 0 4"/></svg>',
   pen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   cart: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>',
+  mail: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7.5l8 6 8-6"/></svg>',
+  tray: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5l3-8h11l3 8v3a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg>',
+  alert: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5L3.5 19h17z"/><path d="M12 10.5v3.5M12 16.6v.1"/></svg>',
   brief: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg>',
   sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   cal: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg>',
@@ -1414,10 +1417,48 @@ function shiftCardHtml() {
   </button>`;
 }
 
-// Briefing del mattino: una sezione per scheda, frecce per i giorni passati. Lo scrive l'attività programmata (tabella briefings).
-const BRIEF_ORDER = ['Urgente', 'Oggi', 'Corpo', 'Dalle mail', 'Smistato', 'Settimana', 'Note'];
-// Orario iniziale e **testo** in grassetto.
-const briefText = (t) => esc(String(t ?? '').replace(/^(\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?)(?=\s|$)/, '**$1**')).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+// Briefing del mattino (tabella briefings, scritta dall'attività programmata): copertina con frase e dati del giorno,
+// "Oggi" come linea del tempo, poi una scheda per argomento. Frecce nella copertina per i giorni passati.
+const BRIEF_SECTIONS = {
+  'Urgente': { icon: 'alert', tone: 'urgent' }, 'Oggi': { icon: 'sun', tone: 'blue' }, 'Corpo': { icon: 'heart', tone: 'green' },
+  'Dalle mail': { icon: 'mail', tone: 'violet' }, 'Smistato': { icon: 'tray', tone: 'gray' }, 'Settimana': { icon: 'week', tone: 'amber' }, 'Note': { icon: 'brief', tone: 'gray' }
+};
+const BRIEF_ORDER = Object.keys(BRIEF_SECTIONS);
+const briefText = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+// "12:15 Cosa" o "**10:00–11:00** Cosa" → { from, to, text }
+function briefTime(t) {
+  const m = String(t ?? '').match(/^\**(\d{1,2}):(\d{2})(?:\s*[–-]\s*(\d{1,2}):(\d{2}))?\**\s*[·:]?\s+([\s\S]+)$/);
+  if (!m) return { text: String(t ?? '') };
+  const from = `${pad(+m[1])}:${m[2]}`, to = m[3] ? `${pad(+m[3])}:${m[4]}` : '';
+  return { from, to, text: m[5].charAt(0).toUpperCase() + m[5].slice(1) };
+}
+function briefTimeline(xs, day) {
+  const rows = xs.map(briefTime).sort((a, b) => (a.from || '99').localeCompare(b.from || '99')); // senza orario in fondo
+  const now = nowHHMM(), t = todayYmd();
+  // Senza fine: vale mezz'ora. Se la fine è prima dell'inizio, finisce dopo mezzanotte.
+  const endOf = (r) => {
+    if (r.to) return r.to < r.from ? '24:00' : r.to;
+    const m = +r.from.slice(0, 2) * 60 + +r.from.slice(3) + 30;
+    return m >= 1440 ? '24:00' : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  };
+  const past = (r) => !!r.from && day === t && endOf(r) <= now;
+  const cur = day === t ? rows.filter((r) => r.from && !past(r)).sort((a, b) => a.from.localeCompare(b.from))[0] : null;
+  return `<ol class="bt">${rows.map((r) => {
+    const live = r === cur && r.from <= now;
+    return `<li class="${past(r) ? 'past' : ''} ${r === cur ? 'cur' : ''} ${r.from ? '' : 'free'}">
+      <span class="bt-t">${r.from || ''}${r.to ? `<small>${r.to}</small>` : ''}</span><span class="bt-dot" aria-hidden="true"></span>
+      <span class="bt-x">${briefText(r.text)}${r === cur ? `<em>${live ? 'In corso' : 'Prossimo'}</em>` : ''}</span></li>`;
+  }).join('')}</ol>`;
+}
+// Mail: mittente in evidenza, sotto cosa conta. Altre sezioni: righe semplici, con l'orario in una pastiglia.
+function briefRows(k, xs) {
+  return `<ul class="brief-list">${xs.map((x) => {
+    const m = k === 'Dalle mail' && String(x).match(/^\*\*(.+?):?\*\*:?\s*([\s\S]+)$/);
+    if (m) return `<li class="brief-mail"><span class="brief-av" aria-hidden="true">${esc([...m[1]][0].toUpperCase())}</span><span><strong>${esc(m[1])}</strong><span>${briefText(m[2].charAt(0).toUpperCase() + m[2].slice(1))}</span></span></li>`;
+    const r = briefTime(x);
+    return `<li>${r.from ? `<span class="brief-pill">${r.from}${r.to ? '–' + r.to : ''}</span>` : ''}<span>${briefText(r.text)}</span></li>`;
+  }).join('')}</ul>`;
+}
 function viewBriefing() {
   const list = S.briefings, t = todayYmd();
   const at = Math.max(0, list.findIndex((x) => x.day === S.ui.briefDay));
@@ -1433,13 +1474,33 @@ function viewBriefing() {
   const rank = (k) => { const i = BRIEF_ORDER.indexOf(k); return i < 0 ? BRIEF_ORDER.length : i; };
   const sections = [...groups].sort((x, y) => rank(x[0]) - rank(y[0]));
   const older = list[at + 1], newer = list[at - 1];
-  const nav = list.length > 1 ? `<div class="brief-nav">
-      <button class="sq" data-action="briefDay" data-id="${older?.day || ''}" aria-label="Briefing precedente" ${older ? '' : 'disabled'}>${I.left}</button>
-      <button class="sq" data-action="briefDay" data-id="${newer?.day || ''}" aria-label="Briefing successivo" ${newer ? '' : 'disabled'}>${I.right}</button></div>` : '';
-  return `${headHtml(longDate(parseYmd(b.day)), 'Briefing', nav)}
+  // Dati del giorno presi dall'app (aggiornati anche dopo l'arrivo del briefing).
+  const sh = shiftList().find((x) => x.day === b.day), h = S.healthDays.find((x) => x.day === b.day);
+  const t2 = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const stats = [
+    sh && ['Turno', sh.start ? `${t2(sh.start)}–${t2(sh.end)}` : sh.title],
+    h?.sleep_minutes && ['Sonno', sleepLabel(h.sleep_minutes)],
+    h?.readiness != null && ['Prontezza', h.readiness]
+  ].filter(Boolean);
+  const eyebrow = b.day === t ? 'Il punto di oggi' : newer ? 'Briefing passato' : 'Ultimo briefing';
+  const card = ([k, xs]) => {
+    const c = BRIEF_SECTIONS[k] || BRIEF_SECTIONS.Note;
+    return `<section class="card brief-card tone-${c.tone}"><h2><span class="brief-ic">${I[c.icon]}</span>${esc(k)}</h2>${k === 'Oggi' ? briefTimeline(xs, b.day) : briefRows(k, xs)}</section>`;
+  };
+  const main = sections.filter(([k]) => k === 'Urgente' || k === 'Oggi'), side = sections.filter(([k]) => k !== 'Urgente' && k !== 'Oggi');
+  return `${headHtml(longDate(parseYmd(b.day)), 'Briefing')}
   <div class="brief">
-    <div class="card brief-top"><p>${briefText(b.headline)}</p>${!newer && b.day !== t ? '<span class="tl-meta">Quello di oggi non è ancora arrivato: questo è l’ultimo.</span>' : ''}</div>
-    ${sections.map(([k, xs]) => `<section class="card ${k === 'Urgente' ? 'brief-urgent' : ''}"><h2 class="card-label">${esc(k)}</h2><ul class="brief-list">${xs.map((x) => `<li>${briefText(x)}</li>`).join('')}</ul></section>`).join('')}
+    <div class="brief-hero">
+      <div class="brief-bar"><span>${eyebrow}</span>${list.length > 1 ? `<span class="brief-nav">
+        <button data-action="briefDay" data-id="${older?.day || ''}" aria-label="Briefing precedente" ${older ? '' : 'disabled'}>${I.left}</button>
+        <button data-action="briefDay" data-id="${newer?.day || ''}" aria-label="Briefing successivo" ${newer ? '' : 'disabled'}>${I.right}</button></span>` : ''}</div>
+      <p class="brief-line">${briefText(b.headline)}</p>
+      ${!newer && b.day !== t ? '<p class="brief-note">Quello di oggi non è ancora arrivato.</p>' : ''}
+      ${stats.length ? `<dl class="brief-stats">${stats.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    </div>
+    <div class="brief-cols ${main.length && side.length ? '' : 'one'}">
+      ${main.length ? `<div>${main.map(card).join('')}</div>` : ''}${side.length ? `<div>${side.map(card).join('')}</div>` : ''}
+    </div>
   </div>`;
 }
 
