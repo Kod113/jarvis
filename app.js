@@ -55,6 +55,7 @@ const I = {
   nfc: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 7a7 7 0 0 1 0 10M12 4a11 11 0 0 1 0 16M4 10a3 3 0 0 1 0 4"/></svg>',
   pen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   cart: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>',
+  brief: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg>',
   sun: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   cal: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg>',
   week: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -168,13 +169,14 @@ const S = {
   brain: { state: 'idle', lastSync: 0, msg: '' },
   loadedMonths: new Set(), loadedCats: new Set(),
   healthDays: [],
+  briefings: [],                                     // Briefing del mattino, dal più recente
   garminSync: 'idle',
   activities: [],
   gcal: { configured: false, connected: ls.get('gcalConnected', false), calendars: [], loaded: false },
   events: [],
   evRange: null,
   ui: {
-    showDay: false,
+    showDay: false, briefDay: null,
     schedId: null, schedDay: null, schedTime: '',
     draft: '', kind: 'auto', capOpen: false, listening: false, capImgs: [], viewImg: null,
     toast: '',
@@ -243,13 +245,14 @@ async function loadAll() {
   const since = new Date(); since.setDate(since.getDate() - 75);
   const sinceIso = since.toISOString();
   const sinceDay = ymd(since);
-  const [t, c, e, h, a] = await Promise.all([
+  const [t, c, e, h, a, b] = await Promise.all([
     sb.from('tasks').select('*').or(`done.eq.false,done_at.gte.${sinceIso},due_date.gte.${sinceDay}`).order('created_at').limit(2000),
     sb.from('captures').select('*').in('status', ['inbox', 'archived']).order('created_at', { ascending: false }).limit(1000),
     sb.from('expenses').select('*').gte('spent_at', sinceIso).order('spent_at', { ascending: false }).limit(2000),
     // Corpo: un anno di storico per trovare i pattern nel tempo.
     sb.from('health_daily').select('*').gte('day', ymd(addDays(new Date(), -365))).order('day', { ascending: false }).limit(400),
-    sb.from('activities').select('*').gte('day', ymd(addDays(new Date(), -365))).order('start_time', { ascending: false }).limit(1500)
+    sb.from('activities').select('*').gte('day', ymd(addDays(new Date(), -365))).order('start_time', { ascending: false }).limit(1500),
+    sb.from('briefings').select('day, headline, items, updated_at').order('day', { ascending: false }).limit(30)
   ]);
   for (const r of [t, c, e]) if (r.error) throw r.error;
   S.tasks = t.data || [];
@@ -257,6 +260,7 @@ async function loadAll() {
   S.expenses = e.data || [];
   S.healthDays = h.data || [];
   S.activities = a.data || [];
+  if (b.error) console.warn('briefings', b.error.message); else S.briefings = b.data || [];
   S.health = S.healthDays.find((x) => x.day === todayYmd()) || null;
   await loadNotes();
 }
@@ -724,7 +728,7 @@ function captureHtml() {
 }
 
 // Barra in basso: indicatore che scivola tra le sezioni, anche trascinando il dito sulla barra.
-const BOTTOM = ['oggi', 'settimana', 'spese', 'mente'];
+const BOTTOM = ['briefing', 'oggi', 'settimana', 'spese', 'mente'];
 const bottomOf = (v) => v === 'calendario' ? 'settimana' : v === 'corpo' ? 'oggi' : v;
 let navPrevIdx = -1;      // posizione dell'indicatore nel render precedente (per animarlo verso la nuova)
 let lastView = null;      // sezione mostrata nel render precedente (per l'animazione d'entrata)
@@ -732,6 +736,7 @@ let navDrag = null;
 
 function navHtml() {
   const items = [
+    { id: 'briefing', label: 'Briefing', icon: I.brief },
     { id: 'oggi', label: 'Oggi', icon: I.sun },
     { id: 'calendario', label: 'Calendario', icon: I.cal, wideOnly: true },
     { id: 'settimana', label: 'Settimana', icon: I.week },
@@ -1409,6 +1414,35 @@ function shiftCardHtml() {
   </button>`;
 }
 
+// Briefing del mattino: una sezione per scheda, frecce per i giorni passati. Lo scrive l'attività programmata (tabella briefings).
+const BRIEF_ORDER = ['Urgente', 'Oggi', 'Corpo', 'Dalle mail', 'Smistato', 'Settimana', 'Note'];
+// Orario iniziale e **testo** in grassetto.
+const briefText = (t) => esc(String(t ?? '').replace(/^(\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?)(?=\s|$)/, '**$1**')).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+function viewBriefing() {
+  const list = S.briefings, t = todayYmd();
+  const at = Math.max(0, list.findIndex((x) => x.day === S.ui.briefDay));
+  const b = list[at];
+  if (!b) return `${headHtml(longDate(new Date()), 'Briefing')}<div class="card"><p class="empty">Il primo briefing arriva domattina, verso le 6:45.</p></div>`;
+  const groups = new Map();
+  for (const x of Array.isArray(b.items) ? b.items : []) {
+    if (!x?.text) continue;
+    const k = x.section || 'Note';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(x.text);
+  }
+  const rank = (k) => { const i = BRIEF_ORDER.indexOf(k); return i < 0 ? BRIEF_ORDER.length : i; };
+  const sections = [...groups].sort((x, y) => rank(x[0]) - rank(y[0]));
+  const older = list[at + 1], newer = list[at - 1];
+  const nav = list.length > 1 ? `<div class="brief-nav">
+      <button class="sq" data-action="briefDay" data-id="${older?.day || ''}" aria-label="Briefing precedente" ${older ? '' : 'disabled'}>${I.left}</button>
+      <button class="sq" data-action="briefDay" data-id="${newer?.day || ''}" aria-label="Briefing successivo" ${newer ? '' : 'disabled'}>${I.right}</button></div>` : '';
+  return `${headHtml(longDate(parseYmd(b.day)), 'Briefing', nav)}
+  <div class="brief">
+    <div class="card brief-top"><p>${briefText(b.headline)}</p>${!newer && b.day !== t ? '<span class="tl-meta">Quello di oggi non è ancora arrivato: questo è l’ultimo.</span>' : ''}</div>
+    ${sections.map(([k, xs]) => `<section class="card ${k === 'Urgente' ? 'brief-urgent' : ''}"><h2 class="card-label">${esc(k)}</h2><ul class="brief-list">${xs.map((x) => `<li>${briefText(x)}</li>`).join('')}</ul></section>`).join('')}
+  </div>`;
+}
+
 function viewOggi() {
   const d = new Date();
   const wide = isWide();
@@ -1995,7 +2029,7 @@ function render() {
   const active = document.activeElement;
   const keepId = focusTarget || (active && active.id && app.contains(active) ? active.id : null);
   const sel = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
-  const views = { oggi: viewOggi, calendario: viewCalendario, settimana: viewSettimana, spese: viewSpese, mente: viewMente, corpo: viewCorpo };
+  const views = { briefing: viewBriefing, oggi: viewOggi, calendario: viewCalendario, settimana: viewSettimana, spese: viewSpese, mente: viewMente, corpo: viewCorpo };
   const body = (views[S.view] || viewOggi)();
   const floatToast = S.ui.toast && isWide() ? toastHtml('float') : '';
   rendering = true;
@@ -2016,7 +2050,9 @@ function render() {
 
 // ---------------------------------------------------------------- Azioni
 const actions = {
+  briefDay(id) { S.ui.briefDay = id; render(); },
   go(id) {
+    S.ui.briefDay = null; // Briefing: si riparte sempre dal più recente
     // Settimana: il selettore torna sempre su oggi. Sezione già aperta: torna in cima.
     if (id === 'settimana') { S.ui.weekOffset = 0; S.ui.weekSel = todayYmd(); }
     S.ui.spCat = null; S.ui.spCatAll = false;

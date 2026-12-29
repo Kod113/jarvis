@@ -273,13 +273,13 @@ button.task-title { border: 0; background: transparent; padding: 0; text-align: 
 .toast.float { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 100px + env(safe-area-inset-bottom)); z-index: 30; }
 
 /* ---------- Navigazione ---------- */
-.nav-bottom { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; max-width: 528px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--card); border-radius: 999px; padding: 6px; box-shadow: var(--shadow); touch-action: pan-y; user-select: none; -webkit-user-select: none; --i: 0; }
+.nav-bottom { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 20; max-width: 528px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--card); border-radius: 999px; padding: 6px; box-shadow: var(--shadow); touch-action: pan-y; user-select: none; -webkit-user-select: none; --i: 0; }
 :root[data-theme="dark"] .nav-bottom { border: 1px solid var(--line); }
 /* Indicatore: una pillola che scivola sotto la sezione attiva (posizione = --i, anche frazionaria durante il trascinamento). */
-.nav-ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 999px; background: var(--ink);
+.nav-ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 999px; background: var(--ink);
   transform: translateX(calc(var(--i) * 100%)); transition: transform .42s cubic-bezier(.34, 1.4, .5, 1); pointer-events: none; }
 .nav-bottom.dragging .nav-ind { transition: none; transform: translateX(calc(var(--i) * 100%)) scale(1.04); }
-.nav-bottom button { position: relative; z-index: 1; min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; transition: color .25s; -webkit-tap-highlight-color: transparent; }
+.nav-bottom button { position: relative; z-index: 1; min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; padding: 0; transition: color .25s; -webkit-tap-highlight-color: transparent; }
 .nav-bottom button.on { color: var(--bg); font-weight: 600; }
 .nav-bottom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Entrata della sezione: scivola dal lato da cui arrivi. */
@@ -634,3 +634,18 @@ button.cat-row:active { background: var(--line-2); }
 .cat-month { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: capitalize; border-top: 1px solid var(--line-2); }
 .cat-month:first-child { border-top: 0; padding-top: 2px; }
 .cat-month + .li { border-top: 0; }
+
+/* ---------- Briefing ---------- */
+.brief { display: flex; flex-direction: column; gap: 10px; }
+.brief-nav { display: flex; gap: 8px; }
+.brief-top p { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.35; letter-spacing: -0.01em; }
+.brief h2.card-label { font-weight: 500; }
+.brief-list { list-style: none; margin: 0; padding: 0; }
+.brief-list li { padding: 10px 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.brief-list li + li { border-top: 1px solid var(--line-2); }
+.brief-list li:last-child { padding-bottom: 0; }
+.brief-list strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.brief-urgent { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.head .sq:disabled { opacity: .35; }
+@media (max-width: 359px) { .nav-bottom button { font-size: 11px; } }
+@media (min-width: 1000px) { .brief { max-width: 720px; } }

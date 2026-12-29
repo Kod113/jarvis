@@ -36,7 +36,7 @@ with sync_playwright() as p:
         pg.press('#cap','Enter'); pg.wait_for_timeout(200)
         pg.fill('#cap', 'come funziona OAuth?'); pg.press('#cap','Enter'); pg.wait_for_timeout(200)
         pg.screenshot(path=f'{out}/{name}-oggi2.png', full_page=True)
-        for v in ['settimana','spese','mente'] + (['calendario'] if name=='desktop' else []):
+        for v in ['briefing','settimana','spese','mente'] + (['calendario'] if name=='desktop' else []):
             pg.click(f'[data-action="go"][data-id="{v}"] >> visible=true'); pg.wait_for_timeout(150)
             if v=='spese':
                 pg.click('[data-action="addExpense"]'); pg.fill('#exAmount','24,90'); pg.fill('#exDesc','Amazon · libro'); pg.click('[data-action="exCat"][data-id="Shopping"]'); pg.click('[data-action="saveExpense"]'); pg.wait_for_timeout(150)

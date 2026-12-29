@@ -77,6 +77,9 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   perché il portale ADR non dà gli orari delle altre), scritta dall'automazione serale di Claude e copiata in `brain_notes` da `brain`.
   `shiftSync()` la aggiorna all'apertura (max ogni 30 min); la nota non compare nella Mente (`SHIFT_NOTE`). Se manca oggi, riserva: eventi
   "Turno <codice>" del calendario principale, che inserisce David (l'assistente NON scrive turni in calendario). Il repo è pubblico: mai scrivere qui i turni.
+- Briefing (prima sezione a sinistra, `viewBriefing`): legge la tabella `briefings` (una riga al giorno: `headline`, `items` = [{section,text}];
+  RLS sola lettura del proprietario, migration `20261229_briefings.sql`), scritta ogni mattina dall'attività programmata "Briefing del mattino".
+  Una scheda per sezione (ordine `BRIEF_ORDER`), frecce per i giorni passati (ultimi 30). L'app si apre comunque su Oggi la prima volta.
 - **Flash** (`flash/`, https://kod113.github.io/jarvis/flash/): app separata di flashcard con ripetizione spaziata (SM-2 semplificato, `next()`),
   tutta in `flash/index.html`, con icona e manifest propri. Stesso progetto Supabase e stesso accesso di Jarvis; tabelle `flash_decks` e
   `flash_cards` (RLS del proprietario), migration `20261227_flash.sql`. DA FARE: la migration NON è ancora applicata (il 27/12/2026 il
@@ -100,7 +103,7 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   Col mouse parte muovendo, col dito con pressione prolungata; scorrimento automatico vicino ai bordi. Su computer il pannello del giorno
   mostra sempre la griglia oraria; nel Calendario a tutto schermo c'è la scheda "Task di oggi" accanto.
 - Corpo: nel riquadro, sotto le fasi del sonno, riga "Di giorno" (riposini con orari) e "Totale" notte + giorno.
-- Layout Bento su telefono (barra in basso: Oggi · Settimana · Spese · Mente), su computer barra laterale + Calendario a pagina intera (≥1000px).
+- Layout Bento su telefono (barra in basso: Briefing · Oggi · Settimana · Spese · Mente), su computer barra laterale + Calendario a pagina intera (≥1000px).
 - Icona: J corsiva bianca tagliata (stile "J1") su blu di giorno, su grafite di sera.
 - Corpo: scheda "Valutazioni" sotto i grafici (`insightsHtml`, tutto calcolato nel browser): Oggi (scostamenti dalla media 30 gg con cause probabili:
   allenamento di ieri coerente o no con la prontezza, sonno), settimana vs precedente, pattern nel tempo (dopo allenamento/riposo, intensi vs leggeri,
