@@ -1459,11 +1459,29 @@ function briefRows(k, xs) {
     return `<li>${r.from ? `<span class="brief-pill">${r.from}${r.to ? '–' + r.to : ''}</span>` : ''}<span>${briefText(r.text)}</span></li>`;
   }).join('')}</ul>`;
 }
+// Turno completo nella copertina: codice, orario, tutte le postazioni e (solo per oggi) stato e prossimo turno.
+function briefShiftHtml(day) {
+  const t2 = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const shifts = shiftList(), sh = shifts.find((x) => x.day === day), isToday = day === todayYmd(), now = Date.now();
+  const next = isToday ? shifts.find((x) => x.start && x.day > day) : null;
+  if (!sh && !next) return '';
+  const work = sh?.start ? sh : null;
+  const state = !work || !isToday ? '' : work.end <= now ? 'Finito' : work.start <= now ? 'In corso' : 'Oggi';
+  const posts = (x) => x.posts.map((p, i) => esc(p) + (!i && x.postMin ? ` (${postDur(x.postMin)})` : '')).join(', ');
+  const nextDay = next && (next.day === ymd(addDays(new Date(), 1)) ? 'domani' : longDate(parseYmd(next.day)).toLowerCase());
+  return `<section class="brief-shift" aria-label="Turno">
+    <p class="bs-top"><span>${work ? esc(work.title) : 'Turno'}</span><span>${state}</span></p>
+    <p class="bs-big">${work ? `${t2(work.start)}–${t2(work.end)}` : sh ? esc(sh.title) : 'Nessun turno oggi'}</p>
+    ${work?.posts.length ? `<ol>${work.posts.map((p, i) => `<li><span>${i + 1}</span><span><strong>${esc(p)}</strong>${!i && work.postMin ? `<small>${postDur(work.postMin)} · ${work.postFrom}–${work.postTo}</small>` : ''}</span></li>`).join('')}</ol>` : ''}
+    ${work && !work.posts.length && isToday ? '<p class="bs-next">Postazione non ancora disponibile</p>' : ''}
+    ${next ? `<p class="bs-next">Prossimo: ${nextDay}, ${t2(next.start)}–${t2(next.end)}${next.posts.length ? ' · ' + posts(next) : ''}</p>` : ''}
+  </section>`;
+}
 function viewBriefing() {
   const list = S.briefings, t = todayYmd();
   const at = Math.max(0, list.findIndex((x) => x.day === S.ui.briefDay));
   const b = list[at];
-  if (!b) return `${headHtml(longDate(new Date()), 'Briefing')}<div class="card"><p class="empty">Il primo briefing arriva domattina, verso le 6:45.</p></div>`;
+  if (!b) return `${headHtml(longDate(new Date()), 'Briefing')}<div class="card"><p class="empty">Il primo briefing arriva domattina, verso le 6:45.</p></div>${shiftCardHtml()}`;
   const groups = new Map();
   for (const x of Array.isArray(b.items) ? b.items : []) {
     if (!x?.text) continue;
@@ -1475,10 +1493,8 @@ function viewBriefing() {
   const sections = [...groups].sort((x, y) => rank(x[0]) - rank(y[0]));
   const older = list[at + 1], newer = list[at - 1];
   // Dati del giorno presi dall'app (aggiornati anche dopo l'arrivo del briefing).
-  const sh = shiftList().find((x) => x.day === b.day), h = S.healthDays.find((x) => x.day === b.day);
-  const t2 = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const h = S.healthDays.find((x) => x.day === b.day);
   const stats = [
-    sh && ['Turno', sh.start ? `${t2(sh.start)}–${t2(sh.end)}` : sh.title],
     h?.sleep_minutes && ['Sonno', sleepLabel(h.sleep_minutes)],
     h?.readiness != null && ['Prontezza', h.readiness]
   ].filter(Boolean);
@@ -1496,6 +1512,7 @@ function viewBriefing() {
         <button data-action="briefDay" data-id="${newer?.day || ''}" aria-label="Briefing successivo" ${newer ? '' : 'disabled'}>${I.right}</button></span>` : ''}</div>
       <p class="brief-line">${briefText(b.headline)}</p>
       ${!newer && b.day !== t ? '<p class="brief-note">Quello di oggi non è ancora arrivato.</p>' : ''}
+      ${briefShiftHtml(newer ? b.day : t)}
       ${stats.length ? `<dl class="brief-stats">${stats.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     </div>
     <div class="brief-cols ${main.length && side.length ? '' : 'one'}">

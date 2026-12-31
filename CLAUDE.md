@@ -79,7 +79,8 @@ tranne prima di cancellare dati dal database (avvisa sempre prima).
   "Turno <codice>" del calendario principale, che inserisce David (l'assistente NON scrive turni in calendario). Il repo è pubblico: mai scrivere qui i turni.
 - Briefing (prima sezione a sinistra, `viewBriefing`): legge la tabella `briefings` (una riga al giorno: `headline`, `items` = [{section,text}];
   RLS sola lettura del proprietario, migration `20261229_briefings.sql`), scritta ogni mattina dall'attività programmata "Briefing del mattino".
-  Copertina blu (`.brief-hero`) con frase, turno/sonno/prontezza presi dall'app e frecce per i giorni passati (ultimi 30); "Oggi" è una linea del tempo
+  Copertina blu (`.brief-hero`) con frase, turno completo (`briefShiftHtml`: codice, orario, tutte le postazioni, prossimo turno; sempre quello di oggi
+  se il briefing è l'ultimo), sonno/prontezza presi dall'app e frecce per i giorni passati (ultimi 30); "Oggi" è una linea del tempo
   (`briefTimeline`: passati attenuati, "Prossimo"/"In corso"); le altre sezioni sono schede con icona e colore (`BRIEF_SECTIONS`, che dà anche l'ordine). L'app si apre comunque su Oggi la prima volta.
 - **Flash** (`flash/`, https://kod113.github.io/jarvis/flash/): app separata di flashcard con ripetizione spaziata (SM-2 semplificato, `next()`),
   tutta in `flash/index.html`, con icona e manifest propri. Stesso progetto Supabase e stesso accesso di Jarvis; tabelle `flash_decks` e

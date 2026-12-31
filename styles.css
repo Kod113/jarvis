@@ -648,6 +648,17 @@ button.cat-row:active { background: var(--line-2); }
 .brief-nav button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .brief-line { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.24; letter-spacing: -0.02em; text-wrap: pretty; max-width: 34em; }
 .brief-note { margin: 0; font-size: 13px; color: rgba(255,255,255,.86); }
+.brief-shift { margin-top: 6px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.22); display: flex; flex-direction: column; gap: 8px; }
+.brief-shift p { margin: 0; }
+.bs-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: rgba(255,255,255,.86); }
+.bs-big { font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.brief-shift ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.brief-shift li { display: flex; gap: 10px; align-items: baseline; font-size: 16px; }
+.brief-shift li > span:first-child { flex: none; min-width: 10px; font-size: 13px; color: rgba(255,255,255,.82); font-variant-numeric: tabular-nums; }
+.brief-shift li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.brief-shift strong { font-weight: 600; }
+.brief-shift small { display: block; margin-top: 2px; font-size: 13px; color: rgba(255,255,255,.86); }
+.bs-next { font-size: 13px; line-height: 1.4; color: rgba(255,255,255,.86); }
 .brief-stats { margin: 6px 0 0; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.22); display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .brief-stats div { display: flex; flex-direction: column; gap: 2px; }
 .brief-stats dt { font-size: 12px; color: rgba(255,255,255,.82); }
